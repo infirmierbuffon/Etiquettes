@@ -1021,6 +1021,38 @@
 </div>
 
 <div class="card card-nomseul">
+  <div class="card-header">Horaires différents sur une même étiquette</div>
+  <div class="card-body">
+    <label for="prisesInput" style="margin-top:0">Horaires</label>
+    <input type="text" id="prisesInput" value="7h 10h 13h 16h 19h 22h" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <div class="hint">écrits exactement comme vous les tapez (7h reste 7h) ; séparés par un espace ou une virgule</div>
+
+    <label style="margin-top:12px">Aperçu</label>
+    <div class="preview-wrap">
+      <canvas id="prisesPreviewCanvas" class="preview-canvas" width="400" height="96"></canvas>
+    </div>
+    <div id="prisesResume" class="hint"></div>
+
+    <div class="row2">
+      <div>
+        <label for="prisesPar">Horaires par étiquette</label>
+        <input type="number" id="prisesPar" value="2" min="1" max="4">
+      </div>
+      <div>
+        <label for="prisesBoites">Nombre de boîtes</label>
+        <input type="number" id="prisesBoites" value="7" min="1" max="60">
+      </div>
+    </div>
+    <div class="hint">7 boîtes = une semaine</div>
+
+    <div class="buttons">
+      <button id="btnImprimerPrises" class="btn-nomseul" type="button">Imprimer pour toutes les boîtes</button>
+    </div>
+    <div id="statusPrises" class="status"></div>
+  </div>
+</div>
+
+<div class="card card-nomseul">
   <div class="card-header">Étiquette contact du cabinet</div>
   <div class="card-body">
     <div class="hint" style="margin-top:0">À coller sur le pilulier : le numéro à appeler pour la famille ou les secours.</div>
@@ -3145,6 +3177,49 @@ function patientLabel(p) {
       horaires.map((h) => ({ canvas: horairesCanvas(h, par), copies: etiquettes })),
       `${horaires.length * etiquettes} étiquettes imprimées (${horaires.length} horaires).`);
   });
+
+  // --- Horaires différents sur une même étiquette (ex : 7h 10h | 13h 16h | 19h 22h, pour 7 boîtes) ---
+
+  function prisesParams() {
+    const horaires = (els.prisesInput.value || "").split(/[,;\s]+/).filter(Boolean); // gardés tels que saisis
+    const par = clampInt(els.prisesPar.value, 1, 4, 2);
+    const boites = clampInt(els.prisesBoites.value, 1, 60, 7);
+    const modeles = [];
+    for (let i = 0; i < horaires.length; i += par) {
+      const cells = horaires.slice(i, i + par).map((text) => ({ icon: "", text }));
+      while (cells.length < par) cells.push({ icon: "", text: "" }); // dernière étiquette complétée par des cases vides
+      modeles.push(cells);
+    }
+    return { modeles, boites };
+  }
+
+  function updatePrisesPreview() {
+    const { modeles, boites } = prisesParams();
+    if (!modeles.length) {
+      els.prisesResume.textContent = "";
+      return paintPreview(els.prisesPreviewCanvas,
+        composeSectionsCanvas([{ text: "(saisissez les horaires)", weight: "regular" }]));
+    }
+    const noms = modeles.map((m) => m.map((c) => c.text).filter(Boolean).join(" ")).join(" | ");
+    els.prisesResume.textContent =
+      `${modeles.length} modèle(s) d'étiquette : ${noms} → ${boites} exemplaire(s) de chacun, `
+      + `soit ${modeles.length * boites} étiquettes.`;
+    return paintPreview(els.prisesPreviewCanvas, composePictoCanvas(modeles[0], true));
+  }
+
+  [els.prisesInput, els.prisesPar, els.prisesBoites].forEach((el) => el.addEventListener("input", updatePrisesPreview));
+
+  els.btnImprimerPrises.addEventListener("click", async () => {
+    const { modeles, boites } = prisesParams();
+    if (!modeles.length) {
+      setStatus(els.statusPrises, "Saisissez d'abord les horaires (ex : 7h 10h 13h).", "err");
+      return;
+    }
+    await printSequence(els.statusPrises,
+      modeles.map((cells) => ({ canvas: composePictoCanvas(cells, true), copies: boites })),
+      `${modeles.length * boites} étiquettes imprimées (${modeles.length} modèles × ${boites} boîtes).`);
+  });
+  updatePrisesPreview();
 
   // --- Étiquette contact du cabinet (à coller sur le pilulier) ---
 
