@@ -3862,11 +3862,14 @@ function patientLabel(p) {
     pickerEl.addEventListener("change", () => {
       const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(pickerEl.value);
       if (!m) return;
-      textEl.value = `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}`;
+      const quart = String(Math.floor(parseInt(m[5], 10) / 15) * 15).padStart(2, "0");
+      if (quart !== m[5]) pickerEl.value = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${quart}`;
+      textEl.value = `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${quart}`;
       textEl.dispatchEvent(new Event("input", { bubbles: true }));
     });
     textEl.addEventListener("input", sync);
     pickerEl.addEventListener("pointerdown", sync);
+    pickerEl.step = 900; // quart d'heure (navigateurs qui respectent « step »)
     sync();
   }
   attachDateTimePicker(els.prepDateRdv, els.prepRdvPicker);
@@ -5672,7 +5675,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "0ed9203b24";
+  const VERSION_PAGE = "475be6b37d";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
