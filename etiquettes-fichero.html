@@ -888,6 +888,10 @@
       <canvas id="prepPreviewCanvas" class="preview-canvas" width="400" height="96"></canvas>
     </div>
 
+    <label for="prepIdentNb">Nombre d'étiquettes d'identification</label>
+    <input type="text" id="prepIdentNb" inputmode="numeric" placeholder="vide = une par tube + 1 fiche" style="max-width:14em">
+    <div class="hint">À remplir si on n'a pas l'ordonnance (nombre de tubes inconnu).</div>
+
     <div class="buttons">
       <button id="btnImprimerPrep" class="btn-prep" type="button">Imprimer cette étiquette</button>
       <button id="btnImprimerIdent" class="btn-prep" type="button">Imprimer les étiquettes d'identification</button> <button id="btnEffacerPrep" class="secondary" type="button">Effacer</button>
@@ -3136,6 +3140,7 @@ function patientLabel(p) {
   els.btnEffacerPrep.addEventListener("click", () => {
     prepExtra = 0;
     els.prepAlertes.value = "";
+    els.prepIdentNb.value = "";
     els.btnEffacer.click(); // efface le patient dans toutes les rubriques
     els.prepNom.value = "";
     els.prepPrenom.value = "";
@@ -3213,9 +3218,15 @@ function patientLabel(p) {
   els.btnImprimerIdent.addEventListener("click", async () => {
     const ident = identificationEtiquette(els.statusPrep);
     if (!ident) return;
+    const voulu = els.prepIdentNb.value.trim();
+    if (voulu) {
+      const n = /^\d+$/.test(voulu) ? parseInt(voulu, 10) : 0;
+      if (n < 1 || n > 60) { setStatus(els.statusPrep, "Indiquez un nombre d'étiquettes entre 1 et 60 (ou laissez vide).", "err"); return; }
+      ident.copies = n;
+    }
     try {
       await printQueued(els.statusPrep, ident.canvas, ident.copies);
-      setStatus(els.statusPrep, `${ident.copies} étiquette(s) d'identification imprimée(s) (${ident.nbTubes} tube(s) + 1 fiche).`, "ok");
+      setStatus(els.statusPrep, `${ident.copies} étiquette(s) d'identification imprimée(s)${voulu ? "" : ` (${ident.nbTubes} tube(s) + 1 fiche)`}.`, "ok");
     } catch (e) {
       setStatus(els.statusPrep, `Erreur :\n${e.message || e}`, "err");
     }
@@ -5290,6 +5301,7 @@ const ORDO = OrdoLecture({"mois": ["janvier", "fevrier", "mars", "avril", "mai",
 
   function remplirPreparation() {
     selectPatientEverywhere(patientCourant());
+    els.prepIdentNb.value = ""; // nombre calculé d'après les tubes
     els.prepOrdoChez.checked = false; // l'ordonnance est sous les yeux : date et prescripteur importés
     majOrdoChez();
     els.prepDateOrdo.value = els.impImpDate.value.trim();
@@ -5660,7 +5672,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "e77ad484bb";
+  const VERSION_PAGE = "0ed9203b24";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
