@@ -476,6 +476,7 @@
         <button id="btnImporterPatients" class="secondary" type="button">Importer depuis un fichier…</button>
         <input type="file" id="importPatientsFile" accept="application/json,.json" style="display:none">
       </div>
+      <div class="hint" id="patientsEtat" style="font-weight:600;color:var(--text-dark)"></div>
       <div class="hint">Choisir le patients.json du Mac (Fichiers → iCloud Drive → Antoine → 09 - Cabinet infirmier libéral → Labo &amp; prélèvements → Etiquettes PATIENTS → EtiquettesPrelevements) pour mettre à jour la liste sur ce téléphone.</div>
     </div>
   </div>
@@ -1414,8 +1415,37 @@
     }
   }
 
+  // Date de la liste des patients : celle du fichier patients.json au moment du chargement, pour comparer
+  // d'un téléphone à l'autre (et avec le Mac) si on a bien la dernière version.
+  const PATIENTS_META_KEY = "fichero_patients_meta_v1";
+  function metaPatients() {
+    try { return JSON.parse(localStorage.getItem(PATIENTS_META_KEY)) || {}; } catch (e) { return {}; }
+  }
+  function dateHeureFr(ms) {
+    const d = new Date(ms), p = (n) => String(n).padStart(2, "0");
+    return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} à ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  function afficherEtatPatients() {
+    try {
+      const el = document.getElementById("patientsEtat");
+      if (!el) return;
+      const n = loadPatients().length, m = metaPatients();
+      let t;
+      if (!n) t = "Aucune liste de patients chargée sur ce téléphone.";
+      else if (!m.charge) t = `${n} patients · date du fichier inconnue (liste chargée avant cette fonction) : rechargez le patients.json du Mac pour l'afficher.`;
+      else {
+        t = `${n} patients · fichier du ${m.fichier ? dateHeureFr(m.fichier) : "(date inconnue)"} · chargé sur ce téléphone le ${dateHeureFr(m.charge)}`;
+        if (m.local) t += ` · modifié ensuite sur ce téléphone le ${dateHeureFr(m.local)}`;
+      }
+      el.textContent = t;
+    } catch (e) { /* page pas encore prête */ }
+  }
+
   function savePatients(list) {
     localStorage.setItem(PATIENTS_KEY, JSON.stringify(list));
+    const m = metaPatients(); m.local = Date.now(); // liste modifiée ici depuis le chargement du fichier
+    localStorage.setItem(PATIENTS_META_KEY, JSON.stringify(m));
+    afficherEtatPatients();
   }
 
   // Importe la liste des patients depuis un fichier JSON choisi par l'utilisateur
@@ -1443,6 +1473,8 @@
       if (!ok) return;
       patients = data.map((p) => ({ ...p, nomNaissance: p.nomNaissance || p.nom_naissance || "" }));
       savePatients(patients);
+      localStorage.setItem(PATIENTS_META_KEY, JSON.stringify({ fichier: file.lastModified || 0, charge: Date.now() }));
+      afficherEtatPatients();
       refreshPatientPicker();
       refreshNomseulPicker();
       alert(`${data.length} patients importés.`);
@@ -2635,6 +2667,7 @@ function patientLabel(p) {
   const prepSearch = attachSearch(els.prepPicker, $("prepSuggest"));
 
   let patients = loadPatients();
+  afficherEtatPatients();
   let prepExtra = 0; // « autres » tubes/flacons venant d'une ordonnance
   let selectedPatientRecord = null; // référence vers le patient chargé, pour modifier sans dupliquer
 
@@ -5627,7 +5660,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "5f45814e51";
+  const VERSION_PAGE = "e77ad484bb";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
