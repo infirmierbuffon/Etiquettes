@@ -446,25 +446,23 @@
   #homeHeader { padding: 18px 4px 4px; }
   #homeHeader h1 { font-size: 32px; font-weight: 800; letter-spacing: -0.03em; margin: 0; }
   #homeHeader .subtitle { font-size: 14px; margin: 4px 0 18px; }
-  .tile-grid { gap: 12px; margin-bottom: 14px; }
+  .tile-grid { gap: 10px; margin-bottom: 12px; }
   .tile {
-    flex-direction: column; align-items: flex-start; justify-content: space-between;
-    text-align: left; min-height: 108px; padding: 14px; gap: 14px;
-    background: #fff; color: var(--text-dark); border: 1px solid rgba(15,23,42,0.06);
-    border-radius: 20px; font-size: 15px; font-weight: 700; line-height: 1.25;
-    box-shadow: 0 1px 2px rgba(16,24,40,0.06), 0 8px 22px rgba(16,24,40,0.07);
+    flex-direction: row; align-items: center; justify-content: flex-start;
+    text-align: left; min-height: 74px; padding: 12px; gap: 11px;
+    color: #fff; border: none; border-radius: 18px; font-size: 14.5px; font-weight: 700; line-height: 1.2;
+    box-shadow: 0 4px 12px rgba(16,24,40,0.18);
     transition: transform 0.12s ease;
   }
   .tile:active { transform: scale(0.97); opacity: 1; }
-  .tile-ico { display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 13px; font-size: 21px; }
-  .tile-patient .tile-ico { background: var(--tint-patient); }
-  .tile-preleveur .tile-ico { background: var(--tint-preleveur); }
-  .tile-prep .tile-ico { background: var(--tint-prep); }
-  .tile-pharma .tile-ico { background: var(--tint-pharma); }
-  .tile-vaccin .tile-ico { background: var(--tint-vaccin); }
-  .tile-nomseul .tile-ico { background: var(--tint-nomseul); }
-  .tile-libre .tile-ico { background: var(--tint-libre); }
-  .tile-libre { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; min-height: 0; }
+  .tile-ico { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,0.24); font-size: 20px; }
+  .tile.tile-patient { background: linear-gradient(135deg, var(--accent-patient), var(--accent-patient-dark)); }
+  .tile.tile-preleveur { background: linear-gradient(135deg, var(--accent-preleveur), var(--accent-preleveur-dark)); }
+  .tile.tile-prep { background: linear-gradient(135deg, var(--accent-prep), var(--accent-prep-dark)); }
+  .tile.tile-pharma { background: linear-gradient(135deg, var(--accent-pharma), var(--accent-pharma-dark)); }
+  .tile.tile-vaccin { background: linear-gradient(135deg, var(--accent-vaccin), var(--accent-vaccin-dark)); }
+  .tile.tile-nomseul { background: linear-gradient(135deg, var(--accent-nomseul), var(--accent-nomseul-dark)); }
+  .tile.tile-libre { background: linear-gradient(135deg, var(--accent-libre), var(--accent-libre-dark)); grid-column: 1 / -1; min-height: 58px; }
   .liste-patients {
     display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 8px;
     background: #fff; border: 1px solid rgba(15,23,42,0.06); border-radius: 20px;
@@ -863,7 +861,7 @@
         <input type="text" id="prepPicker" placeholder="Rechercher (nom, prénom)…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
         <ul class="suggest" id="prepSuggest" hidden></ul>
       </div>
-      <button id="btnEffacerPatientPrep" class="secondary" type="button">Effacer</button>
+      <button id="btnEffacerPatientPrep" class="secondary" type="button">Tout effacer</button>
     </div>
 
     <label for="prepNom">Nom *</label>
@@ -2817,7 +2815,7 @@ function patientLabel(p) {
       else if (picker === els.patientPicker) selectedPatientRecord = null;
     });
   }
-  els.btnEffacerPatientPrep.addEventListener("click", () => els.btnEffacer.click());
+  els.btnEffacerPatientPrep.addEventListener("click", () => els.btnEffacerPrep.click()); // tout effacer : patient, ordonnance, RDV, tubes…
   els.btnEffacerPatientNomseul.addEventListener("click", () => els.btnEffacer.click());
 
   els.btnEnregistrer.addEventListener("click", () => {
@@ -5694,7 +5692,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "a6bcab1cba";
+  const VERSION_PAGE = "07ed2b5feb";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
