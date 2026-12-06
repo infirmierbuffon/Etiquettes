@@ -852,6 +852,8 @@
       </div>
     </div>
 
+    <label class="imp-case"><input type="checkbox" id="prepOrdoChez"> Ordonnance chez le patient (date et prescripteur inconnus)</label>
+
     <label for="prepPrescripteur">Prescripteur</label>
     <input type="text" id="prepPrescripteur" placeholder="ex : CHU Dijon, Dr MACHIN">
 
@@ -1551,12 +1553,16 @@ function patientLabel(p) {
     return jour ? `${jour} \u2013 heure à définir` : "heure à définir";
   }
 
-  function buildPrepSections(nom, prenom, dateOrdo, prescripteur, dateRdv, tubesTexte, commentaire, heureADefinir) {
+  function buildPrepSections(nom, prenom, dateOrdo, prescripteur, dateRdv, tubesTexte, commentaire, heureADefinir, ordoChez) {
     const sections = [];
     const ligne1 = nameMarkup(nom, prenom);
     if (ligne1) sections.push({ text: ligne1, weight: "name" });
-    if (dateOrdo) sections.push({ text: `Ordo du ${dateOrdo}`, weight: "regular" });
-    if (prescripteur) sections.push({ text: prescripteur, weight: "regular" });
+    if (ordoChez) {
+      sections.push({ text: "Ordo chez le patient", weight: "regular" }); // RDV pris par téléphone
+    } else {
+      if (dateOrdo) sections.push({ text: `Ordo du ${dateOrdo}`, weight: "regular" });
+      if (prescripteur) sections.push({ text: prescripteur, weight: "regular" });
+    }
     // Aussi mis en avant que le nom : c'est l'info la plus importante de cette étiquette.
     const rdv = rdvTexte(dateRdv, heureADefinir);
     if (rdv) sections.push({ text: (dateRdv || "").trim() ? `RDV le ${rdv}` : "RDV : heure à définir", weight: "bold" });
@@ -1570,10 +1576,10 @@ function patientLabel(p) {
   // à réduire la police par rapport à la version abrégée (peu de tubes), sinon on garde l'abrégé.
   function composePrepCanvas(f, dateRdv, heureADefinir) {
     const abrege = composeSectionsCanvas(buildPrepSections(f.nom, f.prenom, f.dateOrdo, f.prescripteur, dateRdv,
-      f.tubesTexte, f.commentaire, heureADefinir));
+      f.tubesTexte, f.commentaire, heureADefinir, f.ordoChez));
     if (!f.tubesLong || f.tubesLong === f.tubesTexte) return abrege;
     const complet = composeSectionsCanvas(buildPrepSections(f.nom, f.prenom, f.dateOrdo, f.prescripteur, dateRdv,
-      f.tubesLong, f.commentaire, heureADefinir));
+      f.tubesLong, f.commentaire, heureADefinir, f.ordoChez));
     return complet.tailleChoisie >= abrege.tailleChoisie ? complet : abrege;
   }
 
@@ -3056,6 +3062,7 @@ function patientLabel(p) {
       tubesTexte: buildTubesTexte(quantities, els.prepAutresTubes.value.trim()),
       tubesLong: buildTubesTexte(quantities, els.prepAutresTubes.value.trim(), true),
       heureADefinir: !!(els.prepHeureDef && els.prepHeureDef.checked),
+      ordoChez: !!(els.prepOrdoChez && els.prepOrdoChez.checked),
       commentaire: els.prepCommentaire.value.trim(),
     };
   }
@@ -3078,6 +3085,14 @@ function patientLabel(p) {
       .forEach((el) => el.addEventListener(evt, updatePrepPreview));
   });
 
+  // Ordonnance restée chez le patient (RDV pris par téléphone) : ni date ni prescripteur connus.
+  function majOrdoChez() {
+    const chez = els.prepOrdoChez.checked;
+    for (const el of [els.prepDateOrdo, els.prepPrescripteur, els.prepDatePicker, els.btnPrepAujourdhui]) el.disabled = chez;
+    updatePrepPreview();
+  }
+  els.prepOrdoChez.addEventListener("change", majOrdoChez);
+
   els.btnPrepAujourdhui.addEventListener("click", () => {
     const now = new Date();
     const pad = (n) => String(n).padStart(2, "0");
@@ -3093,6 +3108,8 @@ function patientLabel(p) {
     els.prepPrenom.value = "";
     els.prepDateOrdo.value = "";
     els.prepPrescripteur.value = "";
+    els.prepOrdoChez.checked = false;
+    majOrdoChez();
     els.prepDateRdv.value = "";
     els.prepHeureDef.checked = false;
     for (const color of TUBE_COLORS) tubeInputs[color].value = "0";
@@ -5240,6 +5257,8 @@ const ORDO = OrdoLecture({"mois": ["janvier", "fevrier", "mars", "avril", "mai",
 
   function remplirPreparation() {
     selectPatientEverywhere(patientCourant());
+    els.prepOrdoChez.checked = false; // l'ordonnance est sous les yeux : date et prescripteur importés
+    majOrdoChez();
     els.prepDateOrdo.value = els.impImpDate.value.trim();
     els.prepPrescripteur.value = els.impImpPrescripteur.value.trim();
     els.prepDateRdv.value = els.impImpRdv.value.trim();
@@ -5605,6 +5624,49 @@ const SERIE = (function () {
   });
 })();
 // SERIE:fin
+// MAJ:debut
+  // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
+  // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
+  const VERSION_PAGE = "5f45814e51";
+  (function majAuto() {
+    const url = location.href.split("#")[0].split("?")[0];
+    async function versionEnLigne() {
+      try {
+        const r = await fetch(url + "?controle=" + Date.now(), { cache: "no-store" });
+        if (!r.ok) return null;
+        const m = /const VERSION_PAGE = "([0-9a-f]+)"/.exec(await r.text());
+        return m ? m[1] : null;
+      } catch (e) { return null; } // hors connexion : on garde la version actuelle
+    }
+    function bandeau(versionNouvelle) {
+      if (document.getElementById("bandeauMaj")) return;
+      const b = document.createElement("div");
+      b.id = "bandeauMaj";
+      b.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:99999;background:#1d4ed8;color:#fff;padding:10px 12px;font-size:15px;display:flex;gap:10px;align-items:center;justify-content:space-between";
+      b.innerHTML = "<span>Nouvelle version disponible.</span>";
+      const bt = document.createElement("button");
+      bt.textContent = "Mettre à jour";
+      bt.style.cssText = "background:#fff;color:#1d4ed8;border:0;border-radius:8px;padding:8px 12px;font-weight:600";
+      bt.onclick = () => recharger(versionNouvelle);
+      b.appendChild(bt);
+      document.body.appendChild(b);
+    }
+    async function recharger(versionNouvelle) {
+      try { await fetch(url, { cache: "reload" }); } catch (e) { /* le rechargement suffira */ }
+      sessionStorage.setItem("majTentee", versionNouvelle);
+      location.reload();
+    }
+    async function verifier(auto) {
+      const v = await versionEnLigne();
+      if (!v || v === VERSION_PAGE) return;
+      // au lancement on recharge tout de suite (rien n'est encore saisi) ; une seule tentative par version
+      if (auto && sessionStorage.getItem("majTentee") !== v) recharger(v); else bandeau(v);
+    }
+    verifier(true);
+    // retour dans l'application après un moment : on propose la mise à jour sans rien interrompre
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") verifier(false); });
+  })();
+// MAJ:fin
   // Au chargement : tentative de reconnexion silencieuse à l'imprimante déjà appairée.
   tryAutoConnect().then((ok) => {
     if (ok) els.printerInfo.textContent = "Imprimante connectée automatiquement.";
