@@ -631,12 +631,199 @@
 </div>
 </div>
 
+<!-- ORDO:debut -->
+<div class="module-view" id="module-impordo" hidden>
+<div class="card card-prep">
+  <div class="card-header">Importer une ordonnance</div>
+  <div class="card-body">
+    <div id="impPackEtat" class="hint" style="margin-top:0"></div>
+    <div class="buttons" style="margin-top:4px"><button id="btnImpPack" class="secondary" type="button">Charger le pack labo…</button></div>
+    <input type="file" id="impPackFile" accept=".json,application/json" hidden>
+    <div class="divider"></div>
+
+    <div class="hint" style="margin-top:0">1. Photographiez l'ordonnance. 2. Dans Photos, touchez « Texte en direct », sélectionnez tout, « Copier ». 3. Appui long dans la case ci-dessous, « Coller ».</div>
+    <textarea id="impTexte" rows="8" placeholder="Collez ici le texte de l'ordonnance (une demande par ligne)"></textarea>
+    <div class="buttons">
+      <button id="btnImpAnalyser" class="btn-prep" type="button">Analyser</button>
+      <button id="btnImpVider" class="secondary" type="button">Nouvelle ordonnance</button>
+    </div>
+    <div id="impEtat" class="status"></div>
+
+    <div id="impResultat" hidden>
+      <div class="divider"></div>
+      <label>1. Patient</label>
+      <div class="suggest-wrap">
+        <input type="text" id="impPatient" placeholder="Rechercher (nom, prénom)…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+        <ul class="suggest" id="impPatientSuggest" hidden></ul>
+      </div>
+      <div id="impPatientInfo" class="hint"></div>
+      <div id="impPatientAlerte" class="imp-alerte"></div>
+      <div class="buttons"><button id="btnImpNouveau" class="secondary" type="button">+ Nouveau patient</button></div>
+      <div id="impNouveau" class="imp-cadre" hidden></div>
+      <label class="imp-case"><input type="checkbox" id="impIdentiteOk"> J'ai vérifié : l'identité correspond à l'ordonnance</label>
+
+      <label>2. Date de l'ordonnance</label>
+      <input type="text" id="impImpDate" placeholder="JJ/MM/AAAA" inputmode="numeric">
+      <label>Prescripteur</label>
+      <input type="text" id="impImpPrescripteur">
+      <label>Date et heure du RDV</label>
+      <div class="row2">
+        <div><input type="text" id="impImpRdv" placeholder="JJ/MM/AAAA HH:MM" inputmode="numeric"></div>
+        <div class="cal-wrap">
+          <button class="btn-prep" type="button" tabindex="-1">📅</button>
+          <input type="datetime-local" id="impImpRdvPicker" aria-label="Choisir la date et l'heure du rendez-vous">
+        </div>
+      </div>
+      <label class="imp-case"><input type="checkbox" id="impHeureDef"> Heure à définir (seul le jour est écrit)</label>
+
+      <label>3. Examens (cochez exactement ce qui est prescrit)</label>
+      <div id="impExamens"></div>
+      <div id="impOublis" class="imp-rouge" hidden></div>
+      <label>Ajouter un examen</label>
+      <div class="row2">
+        <div><input type="text" id="impRecherche" autocapitalize="none" autocorrect="off"></div>
+        <div style="flex:0 0 auto"><button id="btnImpChercher" class="secondary" type="button">Chercher</button></div>
+      </div>
+      <div id="impTrouves"></div>
+
+      <label>⚠︎ À savoir pour ce prélèvement</label>
+      <div id="impAlertes"></div>
+      <label>Étiquette(s) d'alerte à coller sur la boîte (une alerte par ligne, modifiable)</label>
+      <textarea id="impAlertesTexte" rows="5"></textarea>
+
+      <label>4. Tubes à prélever</label>
+      <div id="impTotal" class="imp-alerte"></div>
+      <div id="impTubes" class="imp-tubes"></div>
+      <label>Autres tubes / flacons</label>
+      <div class="row2">
+        <div><input type="text" id="impAutres"></div>
+        <div style="flex:0 0 80px"><input type="number" id="impNbAutres" min="0" max="20" inputmode="numeric" value="0"></div>
+      </div>
+      <div id="impIdentification" class="imp-alerte"></div>
+      <div id="impConsignes"></div>
+
+      <label>5. Validation</label>
+      <label class="imp-case"><input type="checkbox" id="impExamensOk"> J'ai comparé les examens avec l'ordonnance ligne par ligne, et vérifié les tubes</label>
+      <div id="impResume" class="hint"></div>
+      <div class="buttons">
+        <button id="btnImpReporter" class="btn-prep" type="button">Préparer sans imprimer</button>
+        <button id="btnImpImprimer" class="btn-prep" type="button">Imprimer identification + étiquette de la boîte</button>
+      </div>
+      <div class="hint">Étiquettes d'identification : uniquement pour les patients qui n'ont pas d'étiquettes du laboratoire. S'ils en ont, utilisez « Préparer sans imprimer », puis imprimez seulement l'étiquette de la boîte.</div>
+      <div id="impStatut" class="status"></div>
+    </div>
+  </div>
+</div>
+</div>
+<style>
+  #module-impordo textarea { width: 100%; box-sizing: border-box; font-size: 16px; }
+  .imp-case { display: flex; gap: 8px; align-items: flex-start; font-weight: normal; }
+  .imp-case input { width: 22px; height: 22px; flex: 0 0 22px; margin: 0; }
+  .imp-detail { font-size: 12px; color: #6b7280; margin: 0 0 6px 30px; }
+  .imp-note { color: #b45309; }
+  .imp-alerte { font-weight: bold; margin: 6px 0; white-space: pre-line; }
+  .imp-rouge { border: 2px solid #b3261e; border-radius: 8px; padding: 8px; color: #b3261e; margin: 8px 0; }
+  .imp-cadre { border: 1px solid #999; border-radius: 8px; padding: 8px; margin: 8px 0; }
+  .imp-tubes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; text-align: center; font-size: 13px; }
+  .imp-tubes input { width: 100%; box-sizing: border-box; text-align: center; }
+  .imp-tubes-examen { margin: 0 0 4px 30px; font-size: 13px; }
+  .imp-pastille { display: inline-block; border-radius: 6px; padding: 2px 8px; margin: 0 6px 3px 0; font-weight: bold; color: #fff; }
+  .imp-blue, .imp-blue-yellow { background: #2563eb; } .imp-yellow { background: #facc15; color: #000; }
+  .imp-green { background: #15803d; } .imp-purple { background: #7c3aed; } .imp-grey { background: #6b7280; }
+  .imp-red, .imp-aucun { background: #b3261e; } .imp-autre { background: #e5e7eb; color: #000; }
+  .imp-tubes-examen details { color: #1f2937; } .imp-tubes-examen summary { color: #1d4ed8; }
+</style>
+<!-- ORDO:fin -->
+<!-- SERIE:debut -->
+<div class="module-view" id="module-serie" hidden>
+<div class="card card-prep">
+  <div class="card-header">Série de rendez-vous</div>
+  <div class="card-body">
+    <div class="hint" style="margin-top:0">Prises de sang récurrentes (ex : contrôle le mardi et le vendredi pendant 3 mois) : imprime d'un coup les étiquettes de tous les rendez-vous, boîte par boîte. Le patient, les tubes et les alertes viennent de la préparation.</div>
+    <div id="serPatient" class="imp-alerte"></div>
+    <div id="serTubes" class="hint"></div>
+
+    <label>Premier jour</label>
+    <div class="row2">
+      <div><input type="text" id="serDebut" placeholder="JJ/MM/AAAA" inputmode="numeric"></div>
+      <div class="cal-wrap">
+        <button class="btn-prep" type="button" tabindex="-1">📅</button>
+        <input type="date" id="serDebutPicker" aria-label="Choisir le premier jour dans le calendrier">
+      </div>
+    </div>
+
+    <label>Jours de la semaine</label>
+    <div id="serJours" class="ser-jours"></div>
+
+    <label>Jusqu'au (inclus)</label>
+    <div class="row2">
+      <div><input type="text" id="serFin" placeholder="JJ/MM/AAAA" inputmode="numeric"></div>
+      <div class="cal-wrap">
+        <button class="btn-prep" type="button" tabindex="-1">📅</button>
+        <input type="date" id="serFinPicker" aria-label="Choisir le dernier jour dans le calendrier">
+      </div>
+    </div>
+    <div class="buttons" id="serDurees">
+      <button class="secondary" type="button" data-mois="1">1 mois</button>
+      <button class="secondary" type="button" data-mois="2">2 mois</button>
+      <button class="secondary" type="button" data-mois="3">3 mois</button>
+      <button class="secondary" type="button" data-mois="6">6 mois</button>
+    </div>
+
+    <label>Heure</label>
+    <input type="text" id="serHeure" placeholder="HH:MM" inputmode="numeric">
+    <label class="imp-case"><input type="checkbox" id="serHeureDef"> Heure à définir (seul le jour est écrit)</label>
+
+    <label>Rendez-vous (décochez ceux qu'il ne faut pas)</label>
+    <div id="serListe" class="imp-cadre"></div>
+    <div id="serFetes" class="imp-rouge" hidden></div>
+
+    <label>Ajouter une date (remplacement)</label>
+    <div class="row2">
+      <div><input type="text" id="serAjout" placeholder="JJ/MM/AAAA" inputmode="numeric"></div>
+      <div class="cal-wrap">
+        <button class="btn-prep" type="button" tabindex="-1">📅</button>
+        <input type="date" id="serAjoutPicker" aria-label="Choisir la date à ajouter dans le calendrier">
+      </div>
+      <div style="flex:0 0 auto"><button id="serBtnAjouter" class="secondary" type="button">Ajouter</button></div>
+    </div>
+
+    <label class="imp-case"><input type="checkbox" id="serIdent"> Avec les étiquettes d'identification (une par tube + une pour la fiche, pour chaque rendez-vous)</label>
+    <div class="hint">Uniquement pour les patients qui n'ont pas d'étiquettes du laboratoire.</div>
+
+    <div class="divider"></div>
+    <div id="serResume" class="imp-alerte"></div>
+    <div class="buttons">
+      <button id="serBtnImprimer" class="btn-prep" type="button">Imprimer la série</button>
+      <button id="serBtnPrep" class="secondary" type="button">Retour à la préparation</button>
+    </div>
+    <div id="serConfirm" class="imp-cadre" hidden>
+      <div id="serConfirmTexte" class="imp-alerte"></div>
+      <div class="buttons">
+        <button id="serBtnOui" class="btn-prep" type="button">Oui, imprimer</button>
+        <button id="serBtnNon" class="secondary" type="button">Annuler</button>
+      </div>
+    </div>
+    <div id="serStatut" class="status"></div>
+  </div>
+</div>
+</div>
+<style>
+  .ser-jours { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .ser-jours label { display: flex; flex-direction: column; align-items: center; font-weight: normal; gap: 2px; margin: 0; }
+  .ser-jours input { width: 24px; height: 24px; margin: 0; }
+  #serListe label { display: flex; gap: 8px; align-items: center; font-weight: normal; margin: 4px 0; }
+  #serListe input { width: 22px; height: 22px; flex: 0 0 22px; margin: 0; }
+  #serListe .ser-ferie { color: #b3261e; font-weight: bold; }
+</style>
+<!-- SERIE:fin -->
 <!-- ============================= Préparer les boîtes de prélèvement ============================= -->
 <div class="module-view" id="module-prep" hidden>
 <div class="card card-prep">
   <div class="card-header">Étiquette boîte de prélèvement (préparée à l'avance)</div>
   <div class="card-body">
-    <label for="prepPicker" style="margin-top:0">Patient enregistré</label>
+    <div class="buttons" style="margin-top:0"><button id="btnOuvrirImp" class="btn-prep" type="button">Importer une ordonnance…</button></div>
+    <label for="prepPicker">Patient enregistré</label>
     <div class="picker-row">
       <div class="suggest-wrap">
         <input type="text" id="prepPicker" placeholder="Rechercher (nom, prénom)…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
@@ -676,6 +863,7 @@
         <input type="datetime-local" id="prepRdvPicker" aria-label="Choisir la date et l'heure dans le calendrier">
       </div>
     </div>
+    <label class="imp-case"><input type="checkbox" id="prepHeureDef"> Heure à définir (seul le jour est écrit)</label>
 
     <label>Tubes à prélever</label>
     <div class="tubes-row tubes-visuels" id="tubesContainer"></div>
@@ -686,6 +874,9 @@
 
     <label for="prepCommentaire">Commentaire</label>
     <input type="text" id="prepCommentaire" placeholder="ex : à congeler dans 30 min">
+
+    <label for="prepAlertes">Alertes (étiquette en plus, séparées par ;)</label>
+    <input type="text" id="prepAlertes">
 
     <div class="divider"></div>
 
@@ -698,6 +889,9 @@
       <button id="btnImprimerPrep" class="btn-prep" type="button">Imprimer cette étiquette</button>
       <button id="btnImprimerIdent" class="btn-prep" type="button">Imprimer les étiquettes d'identification</button> <button id="btnEffacerPrep" class="secondary" type="button">Effacer</button>
     </div>
+    <div class="buttons"><button id="btnOuvrirSerie" class="btn-prep" type="button">Série de rendez-vous…</button></div>
+    <div class="hint">Prises de sang récurrentes (ex : mardi et vendredi pendant 3 mois) : toutes les étiquettes d'un coup.</div>
+    <div class="hint">Étiquettes d'identification : uniquement pour les patients qui n'ont pas d'étiquettes du laboratoire (on privilégie celles du labo).</div>
     <div id="statusPrep" class="status"></div>
   </div>
 </div>
@@ -1288,11 +1482,11 @@ function patientLabel(p) {
   // Abréviations utilisées sur l'étiquette imprimée (le formulaire garde les noms complets).
   const TUBE_ABBR = { Bleu: "Bl", Jaune: "Ja", Vert: "Ve", Violet: "Vi", Gris: "Gr" };
 
-  function buildTubesTexte(quantities, autres) {
+  function buildTubesTexte(quantities, autres, complet) {
     const parts = [];
     for (const color of TUBE_COLORS) {
       const qty = quantities[color] || 0;
-      if (qty > 0) parts.push(`${qty} ${TUBE_ABBR[color] || color}`);
+      if (qty > 0) parts.push(`${qty} ${complet ? color : (TUBE_ABBR[color] || color)}`);
     }
     const a = (autres || "").trim();
     if (a) parts.push(a);
@@ -1347,18 +1541,40 @@ function patientLabel(p) {
     return sections;
   }
 
-  function buildPrepSections(nom, prenom, dateOrdo, prescripteur, dateRdv, tubesTexte, commentaire) {
+  // Texte du rendez-vous pour l'étiquette. Avec « heure à définir », seul le jour est écrit
+  // (l'heure éventuellement saisie est ignorée) : on ne met jamais une heure qui n'est pas la bonne.
+  function rdvTexte(dateRdv, heureADefinir) {
+    dateRdv = (dateRdv || "").trim();
+    if (!heureADefinir) return dateRdv;
+    const m = /\d{1,2}\/\d{1,2}\/\d{2,4}/.exec(dateRdv);
+    const jour = m ? dateRdv.slice(0, m.index + m[0].length).trim() : dateRdv;
+    return jour ? `${jour} \u2013 heure à définir` : "heure à définir";
+  }
+
+  function buildPrepSections(nom, prenom, dateOrdo, prescripteur, dateRdv, tubesTexte, commentaire, heureADefinir) {
     const sections = [];
     const ligne1 = nameMarkup(nom, prenom);
     if (ligne1) sections.push({ text: ligne1, weight: "name" });
     if (dateOrdo) sections.push({ text: `Ordo du ${dateOrdo}`, weight: "regular" });
     if (prescripteur) sections.push({ text: prescripteur, weight: "regular" });
     // Aussi mis en avant que le nom : c'est l'info la plus importante de cette étiquette.
-    if (dateRdv) sections.push({ text: `RDV le ${dateRdv}`, weight: "bold" });
+    const rdv = rdvTexte(dateRdv, heureADefinir);
+    if (rdv) sections.push({ text: (dateRdv || "").trim() ? `RDV le ${rdv}` : "RDV : heure à définir", weight: "bold" });
     if (tubesTexte) sections.push({ text: tubesTexte, weight: "regular" });
     if (commentaire) sections.push({ text: commentaire, weight: "regular" });
     if (!sections.length) sections.push({ text: "(étiquette vide)", weight: "regular" });
     return sections;
+  }
+
+  // Étiquette de la boîte. Les tubes sont écrits en toutes lettres quand ils tiennent sans obliger
+  // à réduire la police par rapport à la version abrégée (peu de tubes), sinon on garde l'abrégé.
+  function composePrepCanvas(f, dateRdv, heureADefinir) {
+    const abrege = composeSectionsCanvas(buildPrepSections(f.nom, f.prenom, f.dateOrdo, f.prescripteur, dateRdv,
+      f.tubesTexte, f.commentaire, heureADefinir));
+    if (!f.tubesLong || f.tubesLong === f.tubesTexte) return abrege;
+    const complet = composeSectionsCanvas(buildPrepSections(f.nom, f.prenom, f.dateOrdo, f.prescripteur, dateRdv,
+      f.tubesLong, f.commentaire, heureADefinir));
+    return complet.tailleChoisie >= abrege.tailleChoisie ? complet : abrege;
   }
 
   // Étiquette « texte libre » : le texte peut être en gras en tout ou partie. Un passage
@@ -1659,12 +1875,14 @@ function patientLabel(p) {
     // police plutôt que de revenir à la ligne (ex. « Prélevé par NOM Prénom »).
     const expectedLines = rawSections.filter((sec) => sec.text.trim()).length;
     let chosen = null;
+    let chosenSize = 8;
     for (let size = 60; size >= 8; size--) {
       const layout = layoutAtSize(size);
       if (oneLinePerSection && layout.lines.length > expectedLines) continue;
       if (layout.overflow) continue;
       if (layout.totalH <= maxStackHeight) {
         chosen = layout;
+        chosenSize = size;
         break;
       }
     }
@@ -1697,6 +1915,7 @@ function patientLabel(p) {
       }
       cursor += line.ascent + line.descent + LINE_GAP;
     }
+    landscape.tailleChoisie = chosenSize;
     return landscape;
   }
 
@@ -2253,6 +2472,8 @@ function patientLabel(p) {
     patient: $("module-patient"),
     preleveur: $("module-preleveur"),
     prep: $("module-prep"),
+    impordo: $("module-impordo"),
+    serie: $("module-serie"),
     pharma: $("module-pharma"),
     vaccin: $("module-vaccin"),
     nomseul: $("module-nomseul"),
@@ -2408,6 +2629,7 @@ function patientLabel(p) {
   const prepSearch = attachSearch(els.prepPicker, $("prepSuggest"));
 
   let patients = loadPatients();
+  let prepExtra = 0; // « autres » tubes/flacons venant d'une ordonnance
   let selectedPatientRecord = null; // référence vers le patient chargé, pour modifier sans dupliquer
 
   function refreshPatientPicker(selectLabel) {
@@ -2499,6 +2721,7 @@ function patientLabel(p) {
   // étiquette patient, préparation des boîtes et pilulier. « Effacer » le retire partout.
   function selectPatientEverywhere(match) {
     const label = patientLabel(match);
+    if (selectedPatientRecord !== match) { prepExtra = 0; els.prepAlertes.value = String(); }
     selectedPatientRecord = match;
     els.patientPicker.value = label;
     els.prepPicker.value = label;
@@ -2831,6 +3054,8 @@ function patientLabel(p) {
       prescripteur: els.prepPrescripteur.value.trim(),
       dateRdv: els.prepDateRdv.value.trim(),
       tubesTexte: buildTubesTexte(quantities, els.prepAutresTubes.value.trim()),
+      tubesLong: buildTubesTexte(quantities, els.prepAutresTubes.value.trim(), true),
+      heureADefinir: !!(els.prepHeureDef && els.prepHeureDef.checked),
       commentaire: els.prepCommentaire.value.trim(),
     };
   }
@@ -2838,9 +3063,7 @@ function patientLabel(p) {
   function updatePrepPreview() {
     refreshTubeCounts();
     const f = prepFields();
-    const landscape = composeSectionsCanvas(
-      buildPrepSections(f.nom, f.prenom, f.dateOrdo, f.prescripteur, f.dateRdv, f.tubesTexte, f.commentaire)
-    );
+    const landscape = composePrepCanvas(f, f.dateRdv, f.heureADefinir);
     const target = els.prepPreviewCanvas;
     target.width = landscape.width;
     target.height = landscape.height;
@@ -2863,12 +3086,15 @@ function patientLabel(p) {
   });
 
   els.btnEffacerPrep.addEventListener("click", () => {
+    prepExtra = 0;
+    els.prepAlertes.value = "";
     els.btnEffacer.click(); // efface le patient dans toutes les rubriques
     els.prepNom.value = "";
     els.prepPrenom.value = "";
     els.prepDateOrdo.value = "";
     els.prepPrescripteur.value = "";
     els.prepDateRdv.value = "";
+    els.prepHeureDef.checked = false;
     for (const color of TUBE_COLORS) tubeInputs[color].value = "0";
     els.prepAutresTubes.value = "";
     els.prepCommentaire.value = "";
@@ -2887,31 +3113,37 @@ function patientLabel(p) {
 
     try {
       await printQueued(els.statusPrep, landscape, 1);
+      const courtes = els.prepAlertes.value.split(";").map((x) => x.trim()).filter(Boolean);
+      for (const t of ORDO.texteEtiquettesAlerte(f.nom, courtes)) {
+        await printQueued(els.statusPrep, composeLibreCanvas(t, true), 1);
+      }
       setStatus(els.statusPrep, "Étiquette de préparation imprimée.", "ok");
     } catch (e) {
       setStatus(els.statusPrep, `Erreur :\n${e.message || e}`, "err");
     }
   });
 
-  // Étiquettes d'identification : une par tube + une pour la fiche de renseignements
-  // (naissance, adresse et NIR toujours affichés), d'après la fiche du patient enregistré.
-  els.btnImprimerIdent.addEventListener("click", async () => {
+  // Étiquette d'identification (naissance, adresse et NIR toujours affichés) du patient de la
+  // préparation, d'après sa fiche enregistrée : { canvas, copies (une par tube + une pour la fiche),
+  // nbTubes }, ou null (message dans statusEl). Utilisée aussi par la série de rendez-vous.
+  function identificationEtiquette(statusEl) {
     const f = prepFields();
     if (!f.nom || !f.prenom) {
-      setStatus(els.statusPrep, "Merci de renseigner au moins le nom et le prénom.", "err");
-      return;
+      setStatus(statusEl, "Merci de renseigner au moins le nom et le prénom.", "err");
+      return null;
     }
     const same = (p) => (p.nom || "").trim().toUpperCase() === f.nom
       && formatPrenom((p.prenom || "").trim()).toLowerCase() === f.prenom.toLowerCase();
     const rec = (selectedPatientRecord && same(selectedPatientRecord)) ? selectedPatientRecord : patients.find(same);
     if (!rec) {
-      setStatus(els.statusPrep, "Patient non enregistré : date de naissance, adresse et NIR inconnus. Choisissez-le dans la liste (ou enregistrez-le dans la rubrique Patient).", "err");
-      return;
+      setStatus(statusEl, "Patient non enregistré : date de naissance, adresse et NIR inconnus. Choisissez-le dans la liste (ou enregistrez-le dans la rubrique Patient).", "err");
+      return null;
     }
     let nbTubes = 0;
     for (const color of TUBE_COLORS) nbTubes += Math.max(0, parseInt(tubeInputs[color].value, 10) || 0);
+    if (els.prepAutresTubes.value.trim()) nbTubes += prepExtra;
     const copies = Math.max(1, Math.min(30, nbTubes + 1));
-    const landscape = composeSectionsCanvas(buildPatientSections({
+    const canvas = composeSectionsCanvas(buildPatientSections({
       civilite: rec.civilite || "",
       nom: (rec.nom || "").toUpperCase(),
       prenom: formatPrenom(rec.prenom || ""),
@@ -2924,9 +3156,16 @@ function patientLabel(p) {
       email: "",
       nir: rec.nir || "",
     }, { naissance: true, adresse: true, email: false, nir: true }));
+    return { canvas, copies, nbTubes };
+  }
+
+  // Étiquettes d'identification : une par tube + une pour la fiche de renseignements.
+  els.btnImprimerIdent.addEventListener("click", async () => {
+    const ident = identificationEtiquette(els.statusPrep);
+    if (!ident) return;
     try {
-      await printQueued(els.statusPrep, landscape, copies);
-      setStatus(els.statusPrep, `${copies} étiquette(s) d'identification imprimée(s) (${nbTubes} tube(s) + 1 fiche).`, "ok");
+      await printQueued(els.statusPrep, ident.canvas, ident.copies);
+      setStatus(els.statusPrep, `${ident.copies} étiquette(s) d'identification imprimée(s) (${ident.nbTubes} tube(s) + 1 fiche).`, "ok");
     } catch (e) {
       setStatus(els.statusPrep, `Erreur :\n${e.message || e}`, "err");
     }
@@ -4267,6 +4506,1105 @@ function patientLabel(p) {
   renderMots();
   paintPreview(els.motPreviewCanvas, composeMotCanvas(motsLibres[0] || "MOT"));
 
+// ORDO:debut
+// Copie fidèle de la logique de ordonnance.py (ordinateur). Fonctions pures, sans écran.
+// T = tables exportées depuis ordonnance.py par construire.py : les modifier LÀ-BAS.
+const OrdoLecture = (function (T) {
+  const B1 = "(?<![\\p{L}\\p{N}_])", B2 = "(?![\\p{L}\\p{N}_])";
+  const rx = (source, flags) => new RegExp(source.replace(/⟨/g, B1).replace(/⟩/g, B2), flags || "u");
+  const norm = (s) => (s || "").replace(/œ/g, "oe").replace(/Œ/g, "OE").normalize("NFD").replace(/\p{Mn}/gu, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const cle = (s) => norm(s).replace(/[l1]/g, "i");
+  const echapper = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const contient = (texteCle, mot) => new RegExp(`(?<![a-z0-9])${echapper(cle(mot))}(?![a-z0-9])`).test(texteCle);
+  const deux = (n) => String(n).padStart(2, "0");
+  const fr = (d) => `${deux(d.getDate())}/${deux(d.getMonth() + 1)}/${d.getFullYear()}`;
+  const aujourdHui = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+
+  function creerDate(a, m, j) {
+    const d = new Date(a, m - 1, j);
+    return d.getFullYear() === a && d.getMonth() === m - 1 && d.getDate() === j ? d : null;
+  }
+  function lireDate(texte) {
+    const m = /(\d{1,2})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{2,4})/.exec(texte || "");
+    if (!m) return null;
+    let a = Number(m[3]);
+    if (a < 100) a += a <= new Date().getFullYear() % 100 ? 2000 : 1900;
+    return creerDate(a, Number(m[2]), Number(m[1]));
+  }
+  function dates(lignes) {
+    const out = [];
+    const longues = new RegExp(`\\b(\\d{1,2})(?: er)? (${T.mois.join("|")}) (\\d{4})\\b`, "g");
+    for (const ligne of lignes) {
+      for (const m of ligne.matchAll(/\d{1,2}\s*[/.\-]\s*\d{1,2}\s*[/.\-]\s*\d{2,4}/g)) {
+        const d = lireDate(m[0]);
+        if (d) out.push([d, ligne]);
+      }
+      for (const m of norm(ligne).matchAll(longues)) {
+        const d = creerDate(Number(m[3]), T.mois.indexOf(m[2]) + 1, Number(m[1]));
+        if (d) out.push([d, ligne]);
+      }
+    }
+    return out;
+  }
+  function dateOrdonnance(lignes) {
+    const ici = aujourdHui();
+    const c = dates(lignes).filter(([d, l]) => d <= ici && Math.round((ici - d) / 86400000) <= 550
+      && !/\bnee?\b|naissance|\bddn\b/.test(norm(l))).map(([d]) => d);
+    return c.length ? fr(c.reduce((a, b) => (b > a ? b : a))) : "";
+  }
+  function prescripteur(lignes) {
+    for (const ligne of lignes) {
+      const m = rx("⟨(docteur|dr|professeur|pr)⟩\\.?\\s*(.+)", "iu").exec(ligne);
+      if (!m) continue;
+      const nom = m[2].split(rx("\\s+[-–—|]\\s+|\\s{3,}|,|⟨RPPS⟩|⟨médecin⟩", "iu"))[0].replace(/^[ .:]+|[ .:]+$/g, "");
+      if (nom.length >= 2) return `${m[1].toLowerCase().startsWith("p") ? "Pr" : "Dr"} ${nom}`.slice(0, 34);
+    }
+    return "";
+  }
+  const aJeun = (lignes) => lignes.some((l) => /\ba jeun\b/.test(norm(l)));
+
+  function trouverPatients(lignes, patients) {
+    const texte = lignes.join(" ");
+    const texteCle = cle(texte);
+    const chiffres = texte.replace(/\D/g, "");
+    const lues = new Set(dates(lignes).map(([d]) => d.getTime()));
+    const out = [];
+    for (const p of patients) {
+      let score = 0;
+      const indices = [];
+      const nom = p.nom || "", prenom = p.prenom || "", naissance = p.nomNaissance || p.nom_naissance || "";
+      const nir = (p.nir || "").replace(/\D/g, "");
+      if (nir.length >= 13 && chiffres.includes(nir.slice(0, 13))) { score += 10; indices.push("NIR"); }
+      if (nom && contient(texteCle, nom)) { score += 4; indices.push("nom"); }
+      if (naissance && norm(naissance) !== norm(nom) && contient(texteCle, naissance)) { score += 3; indices.push("nom de naissance"); }
+      if (prenom && contient(texteCle, prenom)) { score += 2; indices.push("prénom"); }
+      const ddn = lireDate(p.ddn || "");
+      if (ddn && lues.has(ddn.getTime())) { score += 5; indices.push("date de naissance"); }
+      if (score >= 4 && (indices.includes("nom") || indices.includes("nom de naissance") || indices.includes("NIR"))) {
+        out.push([score, p, indices]);
+      }
+    }
+    return out.sort((a, b) => b[0] - a[0]).slice(0, 5);
+  }
+  function identiteSure(res) {
+    if (!res.length) return false;
+    const [score, , ind] = res[0];
+    const concordant = ind.includes("NIR") || ((ind.includes("nom") || ind.includes("nom de naissance"))
+      && (ind.includes("date de naissance") || ind.includes("prénom")));
+    return concordant && (res.length === 1 || res[1][0] < score);
+  }
+
+  // --- identité d'un patient absent de la liste
+  const CIV = "(?:madame|mademoiselle|monsieur|mme|mlle|mr|m\\.)";
+  const MEDECIN = rx("⟨(docteur|dr|professeur|pr|rpps|infirmi|cabinet|laboratoire)⟩", "iu");
+  const capitaliser = (p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+
+  function nomPrenom(texte, prenoms) {
+    texte = texte.split(rx("\\s{3,}|[,;(|]|\\d|⟨[Nn][ée]+\\(?e?\\)?⟩|⟨[Nn]om de|⟨[ÂâAa]g[ée]"))[0];
+    const mots = (texte.match(/\p{L}[^\s:./]*/gu) || []).filter((m) => m.length > 1);
+    if (!mots.length || mots.length > 6) return ["", ""];
+    const maj = mots.filter((m) => m === m.toUpperCase()), autres = mots.filter((m) => m !== m.toUpperCase());
+    if (maj.length && autres.length) return [maj.join(" "), autres.join(" ")];
+    if (mots.length < 2) return [mots[0].toUpperCase(), ""];
+    if (mots.length === 2 && !prenoms.has(norm(mots[1])) && prenoms.has(norm(mots[0]))) return [mots[1].toUpperCase(), mots[0]];
+    return [mots[0].toUpperCase(), mots.slice(1).join(" ")];
+  }
+  function lireNir(lignes) {
+    for (const ligne of lignes) {
+      const m = /(?<!\d)([12])[ .]?(\d{2})[ .]?(\d{2})[ .]?(\d{2}|2[AB])[ .]?(\d{3})[ .]?(\d{3})(?:[ .|]{0,3}(\d{2}))?(?!\d)/.exec(ligne);
+      if (!m) continue;
+      const corps = m.slice(1, 7).join(""), controle = m[7];
+      if (controle) {
+        const nombre = Number(corps.replace("2A", "19").replace("2B", "18"));
+        if (97 - (nombre % 97) !== Number(controle)) continue;
+      }
+      return corps + (controle || "");
+    }
+    return "";
+  }
+  function extraireIdentite(lignes, prenoms) {
+    prenoms = prenoms || new Set();
+    const f = { civilite: "", nom: "", prenom: "", nom_naissance: "", ddn: "", sexe: "", adresse: "", codepostal: "",
+      commune: "", telephone: "", email: "", nir: "" };
+    let ligneNom = null;
+    for (let i = 0; i < lignes.length; i++) {
+      const ligne = lignes[i];
+      if (MEDECIN.test(ligne)) continue;
+      const m = rx(`⟨${CIV}⟩\\s*(.+)`, "iu").exec(ligne)
+        || /^\s*(?:nom\s+(?:et\s+)?pr[ée]nom|patiente?)\s*:\s*(.+)/iu.exec(ligne);
+      const seule = new RegExp(`^\\s*${CIV}\\s*$`, "iu").test(ligne);
+      if (!m && !(seule && i + 1 < lignes.length && !MEDECIN.test(lignes[i + 1]))) continue;
+      const reste = (m ? m[1] : lignes[i + 1]).replace(rx(`^\\s*${CIV}⟩\\s*`, "iu"), "");
+      const [nom, prenom] = nomPrenom(reste, prenoms);
+      if (nom) {
+        f.nom = nom; f.prenom = prenom; ligneNom = m ? i : i + 1;
+        const civ = rx(`⟨(${CIV})⟩`, "iu").exec(ligne);
+        if (civ) f.civilite = ["monsieur", "mr", "m."].includes(civ[1].toLowerCase()) ? "M" : "Mme";
+        break;
+      }
+    }
+    for (let i = 0; i < lignes.length; i++) {
+      const ligne = lignes[i];
+      const n = rx("(?:[Nn]om de naissance|[Nn]om de jeune fille|⟨[Nn][ée]e)\\s*:?\\s+([A-ZÀ-Ü][A-ZÀ-Ü'\\-]+(?: [A-ZÀ-Ü'\\-]{2,})*)⟩").exec(ligne);
+      if (n && !f.nom_naissance && !MEDECIN.test(ligne)) f.nom_naissance = n[1].trim();
+      let m = /^\s*nom(?:\s+(?:d'usage|usuel|marital))?\s*:\s*([^\d:]+)/iu.exec(ligne);
+      if (m && !f.nom) { f.nom = m[1].trim().toUpperCase(); ligneNom = i; }
+      m = rx("⟨pr[ée]nom\\s*:\\s*([^\\d:,;]+)", "iu").exec(ligne);
+      if (m && !f.prenom && !/nom\s+(et\s+)?pr[ée]nom/iu.test(ligne)) f.prenom = m[1].split(/\s{3,}/)[0].trim();
+      if (!f.ddn && /\bnee?\b|naissance|\bddn\b/.test(norm(ligne))) {
+        const debut = ligne.search(/n[ée]|ddn/iu);
+        const d = lireDate(debut >= 0 ? ligne.slice(debut) : ligne);
+        if (d && d <= aujourdHui()) f.ddn = fr(d);
+      }
+    }
+    if (f.prenom === f.prenom.toUpperCase()) {
+      f.prenom = f.prenom.split(/\s+/).filter(Boolean).map((w) => w.split("-").map(capitaliser).join("-")).join(" ");
+    }
+    f.nir = lireNir(lignes);
+    if (f.civilite) f.sexe = f.civilite === "M" ? "H" : "F";
+    else if (f.nir) { f.sexe = f.nir[0] === "1" ? "H" : "F"; f.civilite = f.sexe === "H" ? "M" : "Mme"; }
+    if (ligneNom !== null) {
+      const suite = lignes.slice(ligneNom + 1, ligneNom + 6);
+      for (let j = 0; j < suite.length; j++) {
+        const m = /(?<!\d)(\d{5})\s+([A-ZÀ-Üa-zà-ü][A-ZÀ-Üa-zà-ü' \-]+)/.exec(suite[j]);
+        if (!m || MEDECIN.test(suite[j])) continue;
+        f.codepostal = m[1]; f.commune = m[2].trim().toUpperCase();
+        let rue = suite[j].slice(0, m.index).replace(/^[ ,\-]+|[ ,\-]+$/g, "");
+        if (!rue && j && rx("⟨(rue|route|avenue|chemin|place|impasse|boulevard|all[ée]e|hameau|lotissement|grande rue)⟩", "iu").test(suite[j - 1])) {
+          rue = suite[j - 1].trim();
+        }
+        f.adresse = rue.replace(/^\s*adresse\s*:\s*/iu, "");
+        break;
+      }
+    }
+    return f;
+  }
+
+  // --- examens
+  const IONS = T.ions;
+  const symbole = (x) => (x === "ci" ? "cl" : x);
+  function ions(ligne) {
+    const texte = norm(ligne);
+    if (/\bca (125|19|15)\b/.test(texte)) return [];
+    let segments = ligne.normalize("NFD").toLowerCase().split(/[-–—+,;/•.:()]|\bet\b/).map(norm);
+    const mots = texte.split(" ").filter(Boolean);
+    if (mots.length > 1 && mots.every((m) => Object.hasOwn(IONS, symbole(m)))) segments = mots;
+    const out = [];
+    let debut = 0;
+    for (const seg of segments) {
+      const k = symbole(seg);
+      if (!Object.hasOwn(IONS, k)) continue;
+      const re = new RegExp(`(?<![a-z0-9])${seg}(?![a-z0-9])`, "g");
+      re.lastIndex = debut;
+      const m = re.exec(texte);
+      if (m) {
+        const [ids, label] = IONS[k];
+        out.push([m.index, m.index + m[0].length, ids, label, true, ""]);
+        debut = m.index + m[0].length;
+      }
+    }
+    return out;
+  }
+  function trouverExamens(lignes, consomme) {
+    const trouves = [], vus = new Set();
+    consomme = consomme || new Map();
+    lignes.forEach((ligne, numero) => {
+      const texte = cle(ligne);
+      const urinaire = /urin/.test(norm(ligne));
+      let candidats = [];
+      for (const [motif, ids, label, coche, note] of T.examens) {
+        const re = new RegExp(`(?<![a-z0-9])(?:${motif.replace(/[l1]/g, "i")})(?![a-z0-9])`, "g");
+        for (const m of texte.matchAll(re)) candidats.push([m.index, m.index + m[0].length, ids, label, coche, note]);
+      }
+      candidats = candidats.concat(ions(ligne));
+      const pris = [];
+      candidats.sort((a, b) => (a[0] - a[1]) - (b[0] - b[1]) || a[0] - b[0]);
+      for (const [debut, fin, ids, label, coche, note] of candidats) {
+        if (pris.some(([d, f]) => debut < f && d < fin)) continue;
+        pris.push([debut, fin]);
+        if (!consomme.has(numero)) consomme.set(numero, []);
+        consomme.get(numero).push([debut, fin]);
+        if (vus.has(label) || (urinaire && !ids.every((i) => T.urinaires.includes(i)))) continue;
+        vus.add(label);
+        trouves.push({ ids, label, coche, note, ligne, numero, position: debut });
+      }
+    });
+    const complet = trouves.find((t) => t.note.startsWith("« complet »"));
+    if (complet) {
+      trouves.push({ ...complet, ids: ["A567", "A586", "A483"], coche: false, position: complet.position + 1,
+        label: "Compléments « ionogramme complet » (bicarbonates, urée, créatinine)", note: "à cocher selon la demande" });
+    }
+    const labels = new Set(trouves.map((t) => t.label));
+    const TP = "TP (sans anticoagulant)", INR = "INR (sous anticoagulant)";
+    for (const t of trouves) {
+      if (t.label === "Plaquettes seules" && labels.has("NFS · plaquettes")) t.coche = false;
+      if ((t.label === TP || t.label === INR) && labels.has(TP) && labels.has(INR)) {
+        t.coche = false; t.note = "TP et INR lus : choisir selon le traitement anticoagulant";
+      }
+    }
+    return trouves.sort((a, b) => a.numero - b.numero || a.position - b.position);
+  }
+  function lignesNonReconnues(lignes, identite) {
+    const consomme = new Map();
+    trouverExamens(lignes, consomme);
+    const noms = new Set((identite || []).flatMap((x) => norm(x).split(" ").filter(Boolean)));
+    const vides = new Set(T.motsVides), admin = new RegExp(T.administratif);
+    const out = [];
+    lignes.forEach((ligne, i) => {
+      const texte = norm(ligne);
+      const spans = consomme.get(i) || [];
+      if (!spans.length && (admin.test(texte) || ligne.includes("@"))) return;
+      const reste = Array.from(texte, (c, j) => (spans.some(([d, f]) => d <= j && j < f) ? " " : c)).join("");
+      const mots = reste.split(" ").filter((m) => m && !vides.has(m) && !/^\d+$/.test(m));
+      if (!mots.length || (!spans.length && (mots.every((m) => noms.has(m)) || !mots.some((m) => m.length > 1 || m === "k")))) return;
+      out.push([ligne.trim(), mots.join(" ")]);
+    });
+    return out;
+  }
+
+  // --- tubes
+  const COULEURS = { blue: "Bleu", yellow: "Jaune", green: "Vert", purple: "Violet", grey: "Gris" };
+  function resumeTubes(plan) {
+    const couleurs = { Bleu: 0, Jaune: 0, Vert: 0, Violet: 0, Gris: 0 }, autres = [];
+    for (const t of plan.tubes || []) {
+      if (COULEURS[t.color]) couleurs[COULEURS[t.color]]++;
+      else autres.push(t.label || "tube spécial");
+    }
+    for (const t of plan.otherContainers || []) autres.push(t.label || "récipient");
+    return [couleurs, autres];
+  }
+
+  // --- tube de chaque examen
+  const FICHE_CHAMPS = ["Récipient", "Echantillon", "Nature", "Quantité minimale", "Préparation du patient", "Transport au laboratoire"];
+  function tubesParExamen(infos) {
+    const groupes = new Map();
+    for (const i of infos) {
+      let tubes;
+      if (i.countStatus === "lab_only") tubes = [[null, "à faire au laboratoire : aucun tube ici"]];
+      else if (!i.requirements.length) {
+        const fiche = i.fields["Récipient"] || i.fields["Echantillon"] || i.fields["Nature"];
+        tubes = [[null, "TUBE NON COMPTÉ, à ajouter vous-même" + (fiche ? ` (fiche labo : ${fiche})` : "")]];
+      } else tubes = i.requirements.map((r) => [r.color || "autre", (r.count > 1 ? `${r.count} × ` : "") + r.label]);
+      for (const [couleur, texte] of tubes) {
+        if (!groupes.has(texte)) groupes.set(texte, { couleur, texte, examens: [] });
+        groupes.get(texte).examens.push(i.label);
+      }
+    }
+    return [...groupes.values()];
+  }
+
+  // --- alertes pour le prélèvement (textes dans ordonnance.py)
+  function alertes(infos, plan) {
+    const resultat = new Map();
+    const ajouter = (rang, court, detail, etiquette, examen) => {
+      if (!resultat.has(court)) resultat.set(court, { rang, court, detail, etiquette, examens: [] });
+      const a = resultat.get(court);
+      if (!a.examens.includes(examen)) a.examens.push(examen);
+    };
+    const revus = new Set([...T.examens.flatMap((e) => e[1]), ...Object.values(T.ions).flatMap((v) => v[0])]);
+    const jeun12 = infos.some((i) => i.fast12);
+    for (const info of infos) {
+      const ident = info.id, nom = info.label;
+      for (const [rang, court, detail, etiquette] of T.alertes[ident] || []) ajouter(rang, court, detail, etiquette, nom);
+      const preparation = (info.preparation || []).join(" ");
+      if (info.fast12) ajouter(3, "À JEUN 12 h", "Jeûne strict de 12 h (eau autorisée).", true, nom);
+      else if (!jeun12 && (info.fastMemo || /je[uû]ne(?![\p{L}\p{N}_])(?! requis)/iu.test(preparation))) {
+        ajouter(3, "À JEUN (durée à préciser)", "Jeûne repéré dans le mémo du cabinet ou la fiche, sans durée.", true, nom);
+      }
+      if (preparation.toLowerCase().includes("biotine")) {
+        ajouter(6, "Biotine à forte dose ?", "Si plus de 5 mg/jour : prélever au moins 8 h après la dernière prise.", false, nom);
+      } else if (!revus.has(ident) && !T.alertes[ident] && preparation && !info.fast12) {
+        ajouter(4, `${nom.slice(0, 18)} : lire la fiche`, "La fiche du laboratoire donne des consignes particulières.", true, nom);
+      }
+    }
+    if (plan) {
+      const delais = (plan.transport || []).filter((t) => t.normalized).map((t) => [t.normalized.hours, t.label]);
+      const court = delais.length ? Math.min(...delais.map((d) => d[0])) : null;
+      if (court !== null && court <= 12) {
+        for (const [h, nom] of delais) if (h === court) ajouter(5, `AU LABO sous ${court} h`, "Délai d'acheminement à température ambiante.", true, nom);
+      }
+      if ((plan.tubes || []).some((t) => t.type === "citrate")) {
+        ajouter(4, plan.purge ? "BLEU : purge + bien rempli" : "BLEU : bien rempli",
+          "Remplir jusqu'au repère ; tube de purge avant le premier bleu avec une aiguille à ailettes.", true, "tube bleu");
+      }
+    }
+    return [...resultat.values()].sort((a, b) => a.rang - b.rang);
+  }
+  function texteEtiquettesAlerte(nom, courtes) {
+    const out = [];
+    for (let i = 0; i < courtes.length; i += 3) out.push([`ATTENTION ${nom}`.trim(), ...courtes.slice(i, i + 3)].join("\n"));
+    return out;
+  }
+
+  return { alertes, texteEtiquettesAlerte, tubesParExamen, FICHE_CHAMPS, norm, lireDate, fr, dateOrdonnance, prescripteur, aJeun, trouverPatients, identiteSure, extraireIdentite,
+    trouverExamens, lignesNonReconnues, resumeTubes };
+});
+const ORDO = OrdoLecture({"mois": ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"], "examens": [["nfs|hemogramme|numeration formule( sanguine)?|numeration", ["A597"], "NFS · plaquettes", true, ""], ["plaquettes", ["A601"], "Plaquettes seules", false, "déjà dans la NFS"], ["crp|proteine c reactive|c reactive protein", ["A560"], "CRP", true, ""], ["creatinine|creatininemie|creat|dfg", ["A483"], "Créatinine (DFG)", true, ""], ["clairance( de la creatinine)?", ["A482"], "Clairance de la créatinine", false, "vérifier : mesurée (urines) ou estimée"], ["uree", ["A586"], "Urée", true, ""], ["ionogramme( sanguin)?|iono( sanguin)?|ions", ["A571", "A554", "A470"], "Ionogramme (Na, K, Cl)", true, ""], ["ionogramme( sanguin)? complet|iono( sanguin)? complet", ["A571", "A554", "A470"], "Ionogramme (Na, K, Cl)", true, "« complet » : voir les compléments proposés"], ["sodium|natremie", ["A571"], "Sodium", true, ""], ["potassium|kaliemie", ["A554"], "Potassium", true, ""], ["chlore|chloremie", ["A470"], "Chlore", true, ""], ["bicarbonates|reserve alcaline", ["A567"], "Réserve alcaline (bicarbonates)", true, ""], ["glycemie( a jeun)?", ["A501"], "Glycémie à jeun", true, ""], ["hyperglycemie provoquee|hgpo", ["A504"], "Hyperglycémie provoquée", false, "protocole à préciser"], ["hba ?[i1l] ?c|a1c|hb glyquee|hemoglobine glyquee|hemoglobine glycosylee", ["A440"], "HbA1c", true, ""], ["bilan lipidique|anomalie lipidique|eal", ["A472", "A583", "A473", "A471"], "Bilan lipidique (cholestérol total, TG, LDL, HDL)", true, ""], ["cholesterol total|chol total|cholesterol", ["A472"], "Cholestérol total", true, ""], ["triglycerides", ["A583"], "Triglycérides", true, ""], ["tg", ["A583"], "Triglycérides", false, "« TG » : vérifier qu'il s'agit bien des triglycérides"], ["(?:cholesterol )?hdl(?: cholesterol)?", ["A471"], "HDL", true, ""], ["(?:cholesterol )?ldl(?: cholesterol)?", ["A473"], "LDL", true, ""], ["tsh( ?us| ultra sensible)?", ["A585"], "TSH", true, ""], ["t4 ?l|t4 libre", ["A604"], "T4 libre", true, ""], ["t3 ?l|t3 libre", ["A603"], "T3 libre", true, ""], ["ferritine|ferritinemie", ["A495"], "Ferritine", true, ""], ["transferrine|coefficient de saturation|cst", ["A582"], "Transferrine · CST", true, ""], ["vit(?:amine)? ?d(?: ?3)?|25 ?oh(?: ?(?:vitamine )?d(?: ?3)?)?", ["A589"], "Vitamine D (25-OH)", true, ""], ["vit(?:amine)? ?b ?12|b12|cobalamine", ["A588"], "Vitamine B12", true, ""], ["folates?(?: seriques?)?|(?:ac|acide) folique|vit(?:amine)? ?b ?9|b9", ["A498"], "Folates sériques (acide folique)", true, "sériques retenus ; si « globulaires » est demandé, corriger"], ["folates? (?:globulaires?|erythrocytaires?)", ["A497"], "Folates globulaires", true, ""], ["psa libre et total|psa total et libre", ["A563", "A562"], "PSA total et libre", true, ""], ["psa libre", ["A562"], "PSA libre", true, ""], ["psa( total)?", ["A563"], "PSA total", true, ""], ["asat|tgo", ["A579"], "ASAT (TGO)", true, ""], ["alat|tgp", ["A580"], "ALAT (TGP)", true, ""], ["transaminases", ["A579", "A580"], "Transaminases (ASAT, ALAT)", true, ""], ["ggt|g gt|gamma ?gt|gamma glutamyl( transferase| transpeptidase)?", ["A500"], "GGT", true, ""], ["pal|phosphatases alcalines", ["A548"], "Phosphatases alcalines", true, ""], ["bilirubine totale et conjuguee|bilirubine totale et directe", ["A460", "A459"], "Bilirubine totale et conjuguée", true, ""], ["bilirubine( totale)?", ["A460"], "Bilirubine totale", true, ""], ["bilirubine conjuguee|bilirubine directe", ["A459"], "Bilirubine conjuguée", true, ""], ["bilan hepatique|bilan du foie", ["A579", "A580", "A500", "A548", "A460"], "Bilan hépatique (ASAT, ALAT, GGT, PAL, bilirubine)", false, "composition à vérifier sur l'ordonnance"], ["albumine|albuminemie", ["A445"], "Albumine", true, ""], ["prealbumine", ["A556"], "Préalbumine", true, ""], ["microalbuminurie", ["A537"], "Microalbuminurie (urines)", true, ""], ["protides( totaux)?|proteines totales|protidemie", ["A561"], "Protides totaux", true, ""], ["electrophorese des proteines|eps|epp", ["A1434"], "Électrophorèse des protéines", true, ""], ["calcium( total)?|calcemie", ["A465"], "Calcium total", true, ""], ["calcium ionise", ["A695"], "Calcium ionisé", true, "à faire au laboratoire"], ["magnesium|magnesemie", ["A534"], "Magnésium", true, ""], ["phosphore|phosphoremie|phosphates?", ["A549"], "Phosphore", true, ""], ["acide urique|ac urique|uricemie", ["A442"], "Acide urique", true, ""], ["cpk|ck|creatine kinase|creatine phosphokinase", ["A481"], "CPK", true, ""], ["ldh", ["A529"], "LDH", true, ""], ["lipase|lipasemie", ["A531"], "Lipase", true, ""], ["tp|taux de prothrombine", ["A526"], "TP (sans anticoagulant)", true, ""], ["inr", ["A525"], "INR (sous anticoagulant)", true, ""], ["tca|tck", ["A576"], "TCA", true, ""], ["fibrinogene", ["A496"], "Fibrinogène", true, ""], ["d dimeres?", ["A487"], "D-dimères", true, ""], ["facteur v(?! leiden)", ["A1441"], "Activité du facteur V (2 tubes bleus)", false, "≠ facteur V Leiden (génétique)"], ["facteur v leiden|leiden", ["A852"], "Facteur V Leiden (génétique)", false, "formulaire / consentement"], ["vs|vitesse de sedimentation", ["A606"], "VS", true, ""], ["nt ?pro ?bnp", ["A1128"], "NT-proBNP", true, ""], ["bnp", ["A1128"], "NT-proBNP", false, "BNP demandé ≠ NT-proBNP : vérifier"], ["groupe sanguin|groupage|groupe rhesus", ["A507"], "Groupe sanguin", false, "protocole (2 déterminations)"], ["rai|agglutinines irregulieres", ["A566"], "RAI", true, ""], ["vih|hiv", ["A518"], "VIH", false, "vérifier le consentement"], ["hepatite c|vhc", ["A516"], "Hépatite C (sérologie)", true, ""], ["ecbu", ["A608"], "ECBU (urines)", true, ""], ["procalcitonine|pct", ["A557"], "Procalcitonine", true, ""], ["troponine", ["A584"], "Troponine", true, ""], ["anti tpo|atpo", ["A453"], "Anticorps anti-TPO", true, ""], ["fsh", ["A499"], "FSH", true, ""], ["cortisol", ["A478"], "Cortisol", true, ""], ["digoxine|digoxinemie", ["A595"], "Digoxine", true, "horaire de prise à noter"], ["lithium|lithiemie", ["A532"], "Lithium", true, "horaire de prise à noter"], ["acide valproique|depakine", ["A1169"], "Acide valproïque", true, "horaire de prise à noter"], ["pth|parathormone", ["A564"], "PTH", true, ""], ["fer(?: serique)?|ferremie|sideremie", ["A494"], "Fer sérique", true, ""], ["amylase|amylasemie", ["A448"], "Amylase", true, ""], ["reticulocytes", ["A602"], "Réticulocytes", true, ""], ["haptoglobine", ["A508"], "Haptoglobine", true, ""], ["ca ?125", ["A462"], "CA 125", true, ""], ["ca ?19 ?9", ["A464"], "CA 19-9", true, ""], ["ca ?15 ?3", ["A463"], "CA 15-3", true, ""], ["ace|antigene carcino ?embryonnaire", ["A441"], "ACE", true, ""], ["afp|alpha ?foeto ?proteine", ["A444"], "Alpha-fœtoprotéine", true, ""], ["prolactine", ["A559"], "Prolactine", true, ""], ["oestradiol|estradiol", ["A543"], "Œstradiol", true, ""], ["progesterone", ["A558"], "Progestérone", true, ""], ["lh", ["A530"], "LH", true, ""], ["testosterone( totale?)?", ["A605"], "Testostérone", false, "forme demandée à vérifier"], ["b ?hcg|beta ?hcg|hcg", ["A509"], "HCG", false, "forme demandée à vérifier"], ["syphilis|tpha|vdrl", ["A573"], "Sérologie syphilis", false, "à vérifier"], ["toxoplasmose", ["A581"], "Toxoplasmose (IgG + IgM)", true, ""], ["rubeole", ["A569"], "Rubéole (IgG)", false, "IgG seules ou IgM ?"], ["ag ?hbs", ["A515"], "Antigène HBs", true, ""], ["(?:ac )?anti ?hbs", ["A512"], "Anticorps anti-HBs", true, ""], ["(?:ac )?anti ?hbc", ["A513"], "Anticorps anti-HBc IgM", false, "IgM ou anticorps totaux ?"], ["coproculture", ["A614"], "Coproculture (selles)", true, ""], ["hemocultures?", ["A653"], "Hémocultures", false, "protocole à préciser"], ["cdt", ["A1433"], "CDT", true, ""], ["facteurs? rhumatoides?", ["A1129"], "Facteur rhumatoïde", true, ""]], "ions": {"na": [["A571"], "Sodium"], "k": [["A554"], "Potassium"], "cl": [["A470"], "Chlore"], "ca": [["A465"], "Calcium total"], "mg": [["A534"], "Magnésium"]}, "motsVides": ["a", "ainsi", "au", "aux", "avec", "bilan", "d", "de", "des", "dosage", "dosages", "du", "en", "et", "exploration", "jeun", "l", "la", "le", "les", "ou", "plasmatique", "plus", "que", "recherche", "sang", "sanguin", "sanguine", "serique", "seriques", "sur", "taux", "un", "une", "us"], "urinaires": ["A482", "A537", "A608"], "administratif": "^(docteur|dr|professeur|pr|monsieur|madame|mademoiselle|mme|mlle|m )\\b|^(tel|telephone|fax|email|mail)\\b|\\b(rpps|finess|cerfa|apicrypt)\\b|^am \\d|^n \\d|^\\d{5}\\b|^\\d+ (bis |ter )?(rue|route|avenue|chemin|place|impasse|boulevard|allee)\\b|^(rue|route|avenue) |^nee? (e )?le\\b|^date de naissance|^(le |a [a-z ]+ le )?\\d{1,2} \\d{1,2} \\d{2,4}$|^le \\d{1,2} [a-z]+ \\d{4}$|^(poids|taille|age)\\b|^prescriptions? (relatives|sans rapport|medicales?$)|affection (de longue duree|exonerante)|maladies intercurrentes|^ordonnance|^signature|^(merci de )?(faire )?(pratiquer|realiser|effectuer)$|^analyses?( avec prelevement)?( a (domicile|faire))?$|^(bilan|examens?) (sanguin|biologique)s?( a (jeun|domicile|faire))?$|^prise de sang( a domicile)?( par (un |une )?(ide|infirmiere?))?( a jeun)?$|^a jeun$|^a domicile$|^medecin (generaliste|traitant)\\b|^[a-z ]+ le \\d{1,2}(er)? [a-z]+ \\d{4}$", "alertes": {"A507": [[1, "GROUPE : 2 PRÉLÈVEMENTS", "2 prises de sang séparées, dans 2 boîtes avec leurs fiches de transmission ; état civil complet (nom de naissance obligatoire).", true]], "A566": [[1, "RAI : fiche + antécédents", "État civil complet, date et heure, préleveur et prescripteur ; renseigner transfusions, Rhophylac, grossesse.", true]], "A852": [[1, "LEIDEN : consentement signé", "Fiche thrombophilie héréditaire avec attestation de consultation et consentement.", true]], "A653": [[1, "HÉMOCULTURE : protocole", "Suivre le protocole de prélèvement des hémocultures.", true]], "A504": [[1, "HGPO : à jeun, protocole", "Jeûne strict ; protocole d'hyperglycémie provoquée à suivre.", true]], "A695": [[1, "Ca IONISÉ : au laboratoire", "À prélever au laboratoire, à jeun.", true]], "A1441": [[1, "FACTEUR V : voir hémostase", "2 tubes bleus ; exigences d'hémostase et acheminement à confirmer.", true]], "A478": [[2, "CORTISOL : 7-10 h ou 16 h", "Prélever entre 7 et 10 h, ou à 16 h, ou selon la prescription.", true]], "A532": [[2, "LITHIUM : AVANT la prise", "Avant la prise du médicament, idéalement 12 h après la précédente ; noter l'heure de prise et la forme.", true]], "A595": [[2, "DIGOXINE : ≥ 12 h après prise", "Au moins 12 h (de préférence 24 h) après la dernière dose ; noter posologie et heures.", true]], "A1169": [[2, "VALPROATE : avant la prise", "Toujours à la même heure, avant une nouvelle prise ; noter médicament, posologie et heures.", true]], "A494": [[2, "FER : le matin", "Jeûne strict, prélèvement le matin.", true]], "A559": [[2, "PROLACTINE : repos 15-20 min", "Après 15 à 20 min de repos, allongé si possible, de préférence à jeun ; noter le jour du cycle.", true]], "A499": [[4, "NOTER jour du cycle", "Renseigner le jour du cycle sur la fiche.", true]], "A530": [[4, "NOTER jour du cycle", "Renseigner le jour du cycle sur la fiche.", true]], "A543": [[4, "NOTER jour du cycle", "Renseigner le jour du cycle sur la fiche.", true]], "A509": [[4, "HCG : noter dernières règles", "Date des dernières règles, grossesse.", true]], "A525": [[4, "INR : noter anticoagulant", "Noter le traitement (Sintrom, Coumadine, Préviscan, AOD).", true]], "A576": [[4, "TCA : noter héparine + heure", "Noter héparine/HBPM, date et heure d'injection. Au laboratoire sous 2 h avec héparine, 6 h sans.", true]], "A498": [[4, "FOLATES : abri lumière", "Protéger de la lumière.", true]], "A554": [[4, "K : sans garrot si possible", "Consigne du cabinet ; éviter l'hémolyse.", true]], "A608": [[4, "ECBU : toilette, flacon boraté", "Toilette, éliminer le premier jet ; flacon boraté rempli à 50 % minimum.", true]], "A614": [[4, "COPRO : avant antibiotique", "Si possible pendant la diarrhée et avant antibiotique ; formulaire requis.", true]], "A537": [[4, "MICROALBU : urines", "Urines de miction, de 24 h, ou 2e urine du matin.", true]], "A482": [[4, "CLAIRANCE : urines 24 h", "Recueil des urines des 24 heures.", true]], "A589": [[6, "Vitamine D : remboursement", "Prise en charge dans 6 cas seulement (rachitisme, ostéomalacie, greffe rénale, chirurgie bariatrique, chutes répétées, médicament l'imposant).", false]], "A487": [[6, "Noter les symptômes", "Type et date des symptômes.", false]], "A584": [[6, "Noter les symptômes", "Type et date des symptômes.", false]], "A601": [[6, "Noter traitement HBPM", "Signaler un traitement par HBPM.", false]]}});
+// ===================== Import d'une ordonnance (écran) =====================
+(function () {
+  let labo = null;           // moteur du laboratoire, créé à partir du pack
+  let typesTubes = {};
+  let lignes = [], examens = [], oublis = [], plan = null;
+  const TP = TUBE_COLORS;
+  const entier = (v) => Math.max(0, parseInt(v, 10) || 0);
+  const creer = (tag, texte, classe) => {
+    const el = document.createElement(tag);
+    if (texte !== undefined) el.textContent = texte;
+    if (classe) el.className = classe;
+    return el;
+  };
+  const alerte = (el, texte, couleur) => { el.textContent = texte; el.style.color = couleur || ""; };
+
+  // --- pack du laboratoire (reste sur ce téléphone) -------------------------
+  function base() {
+    return new Promise((ok, ko) => {
+      const r = indexedDB.open("fichero_labo", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("pack");
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => ko(r.error);
+    });
+  }
+  async function acces(mode, action) {
+    const db = await base();
+    return new Promise((ok, ko) => {
+      const t = db.transaction("pack", mode);
+      const r = action(t.objectStore("pack"));
+      t.oncomplete = () => { db.close(); ok(r.result); };
+      t.onerror = t.onabort = () => { db.close(); ko(t.error); };
+    });
+  }
+  function activer(pack) {
+    if (!pack || pack.format !== "pack-labo-1") throw new Error("Ce fichier n'est pas le pack labo.");
+    const createLabo = new Function(pack.code)();
+    labo = createLabo({ catalogue: pack.catalogue, rules: pack.regles, tubeTypes: pack.typesTubes });
+    typesTubes = pack.typesTubes;
+    els.impPackEtat.textContent = `Pack labo du ${pack.date} chargé sur ce téléphone.`;
+    els.btnImpPack.textContent = "Remplacer le pack labo…";
+  }
+  els.impPackEtat.textContent = "Pack labo non chargé : choisissez « pack_labo_telephone.json » (iCloud Drive, dossier EtiquettesPrelevements). Une seule fois.";
+  acces("readonly", (s) => s.get("actuel")).then((p) => { if (p) activer(p); }).catch(() => {});
+  els.btnImpPack.addEventListener("click", () => els.impPackFile.click());
+  els.impPackFile.addEventListener("change", async () => {
+    const file = els.impPackFile.files && els.impPackFile.files[0];
+    els.impPackFile.value = "";
+    if (!file) return;
+    try {
+      const pack = JSON.parse(await file.text());
+      activer(pack);
+      try { await acces("readwrite", (s) => s.put(pack, "actuel")); }
+      catch (e) { els.impPackEtat.textContent += " Impossible de le conserver : il faudra le recharger la prochaine fois."; }
+      setStatus(els.impEtat, "Pack labo prêt.", "ok");
+    } catch (e) {
+      setStatus(els.impEtat, e.message || "Fichier illisible.", "err");
+    }
+  });
+
+  els.btnOuvrirImp.addEventListener("click", () => showModule("impordo"));
+  attachAutoFormat(els.impImpDate, formatDDMMYYYY);
+  attachAutoFormat(els.impImpRdv, formatDateHeure);
+  attachDateTimePicker(els.impImpRdv, els.impImpRdvPicker);
+
+  // --- patient ---------------------------------------------------------------
+  const recherchePatient = attachSearch(els.impPatient, els.impPatientSuggest);
+  const patientCourant = () => patients.find((p) => patientLabel(p) === els.impPatient.value) || null;
+
+  function listePatients() { recherchePatient.setLabels(patients.map(patientLabel)); }
+
+  function patientChoisi(message) {
+    els.impIdentiteOk.checked = false;
+    const p = patientCourant();
+    els.impPatientInfo.textContent = p ? [p.civilite, p.nom, p.prenom].filter(Boolean).join(" ")
+      + ` — né(e) le ${p.ddn || "?"} — ${[p.adresse, p.codepostal, p.commune].filter(Boolean).join(" ")}` : "";
+    if (p) alerte(els.impPatientAlerte, message || "Patient choisi à la main : vérifiez bien l'identité.", "#b45309");
+    resume();
+  }
+  els.impPatient.addEventListener("change", () => patientChoisi());
+
+  const CHAMPS = [["civilite", "Civilité", ["", "M", "Mme"]], ["nom", "Nom *"], ["prenom", "Prénom *"],
+    ["nom_naissance", "Nom de naissance"], ["ddn", "Date de naissance (JJ/MM/AAAA)"], ["sexe", "Sexe", ["", "H", "F"]],
+    ["adresse", "Adresse"], ["codepostal", "Code postal"], ["commune", "Commune"], ["telephone", "Téléphone"],
+    ["email", "Email"], ["nir", "N° de sécurité sociale"]];
+
+  els.btnImpNouveau.addEventListener("click", () => {
+    const lu = ORDO.extraireIdentite(lignes, new Set(patients.map((p) => ORDO.norm(p.prenom || "")).filter(Boolean)));
+    const cadre = els.impNouveau;
+    cadre.textContent = "";
+    cadre.hidden = false;
+    cadre.appendChild(creer("div", "Prérempli d'après l'ordonnance : comparez chaque champ. La fiche sera enregistrée sur ce téléphone SEULEMENT : créez-la aussi sur l'ordinateur, sinon le prochain import de patients l'effacera.", "imp-alerte imp-note"));
+    const saisies = {};
+    for (const [cleChamp, libelle, choix] of CHAMPS) {
+      cadre.appendChild(creer("label", libelle));
+      const champ = creer(choix ? "select" : "input");
+      if (choix) choix.forEach((c) => champ.appendChild(creer("option", c)));
+      else champ.type = "text";
+      champ.value = lu[cleChamp];
+      saisies[cleChamp] = champ;
+      cadre.appendChild(champ);
+    }
+    const boutons = creer("div", undefined, "buttons");
+    const ok = creer("button", "Enregistrer la fiche", "btn-prep"), non = creer("button", "Annuler", "secondary");
+    ok.type = non.type = "button";
+    boutons.append(ok, non);
+    const erreur = creer("div", "", "status");
+    cadre.append(boutons, erreur);
+    non.addEventListener("click", () => { cadre.hidden = true; });
+    ok.addEventListener("click", () => {
+      const f = {};
+      for (const [k] of CHAMPS) f[k] = saisies[k].value.trim();
+      f.nom = f.nom.toUpperCase(); f.commune = f.commune.toUpperCase(); f.prenom = formatPrenom(f.prenom);
+      f.nomNaissance = f.nom_naissance.toUpperCase(); delete f.nom_naissance;
+      if (!f.nom || !f.prenom) { setStatus(erreur, "Renseignez au moins le nom et le prénom.", "err"); return; }
+      if (f.ddn) {
+        const d = ORDO.lireDate(f.ddn);
+        if (!d || d > new Date()) { setStatus(erreur, "Date de naissance attendue : JJ/MM/AAAA.", "err"); return; }
+        f.ddn = ORDO.fr(d);
+      }
+      f.nir = f.nir.replace(/ /g, "");
+      if (f.nir && ![13, 15].includes(f.nir.length)) { setStatus(erreur, "N° de sécurité sociale : 13 ou 15 chiffres, ou vide.", "err"); return; }
+      const existant = patients.find((p) => {
+        const nir = (p.nir || "").replace(/ /g, "").slice(0, 13);
+        const memeNom = ORDO.norm(p.nom) === ORDO.norm(f.nom) && ORDO.norm(p.prenom) === ORDO.norm(f.prenom);
+        return (nir && nir === f.nir.slice(0, 13)) || (memeNom && (!p.ddn || !f.ddn || p.ddn === f.ddn));
+      });
+      if (existant) {
+        if (confirm(`Une fiche ressemblante existe déjà : ${patientLabel(existant)}\n\nUtiliser cette fiche ?`)) {
+          els.impPatient.value = patientLabel(existant);
+          cadre.hidden = true;
+          patientChoisi("Fiche existante choisie : vérifiez bien l'identité.");
+          return;
+        }
+        if (patientLabel(existant) === patientLabel(f) || !confirm("C'est une autre personne : créer une nouvelle fiche ?")) return;
+      }
+      patients.push(f);
+      savePatients(patients);
+      refreshPatientPicker();
+      refreshNomseulPicker();
+      listePatients();
+      els.impPatient.value = patientLabel(f);
+      cadre.hidden = true;
+      patientChoisi("Nouvelle fiche enregistrée sur ce téléphone : vérifiez puis cochez la case.");
+    });
+  });
+
+  // --- tube et fiche de chaque examen -------------------------------------------
+  const info = (id) => {
+    const { record, rule } = labo.get(id);
+    return { id, label: record.label, countStatus: rule.countStatus, url: rule.sourceUrl, fields: record.fields || {},
+      fast12: !!rule.fast12, fastMemo: !!rule.fastMemo, preparation: rule.preparation.map((e) => `${e.field} : ${e.text}`),
+      requirements: rule.requirements.map((r) => ({ count: r.count, label: r.label || typesTubes[r.type].label, color: typesTubes[r.type].color })) };
+  };
+  const pastille = (couleur, texte) => creer("span", texte, `imp-pastille imp-${couleur || "aucun"}`);
+
+  function blocTubes(ids) {
+    const infos = ids.map(info);
+    const bloc = creer("div", undefined, "imp-tubes-examen");
+    const tubes = ORDO.tubesParExamen(infos);
+    tubes.forEach((t) => bloc.appendChild(pastille(t.couleur, t.texte + (tubes.length > 1 ? ` : ${t.examens.join(", ")}` : ""))));
+    const fiche = creer("details");
+    fiche.appendChild(creer("summary", "fiche du labo"));
+    for (const i of infos) {
+      fiche.appendChild(creer("b", i.label));
+      for (const champ of ORDO.FICHE_CHAMPS) {
+        if (i.fields[champ]) fiche.appendChild(creer("div", `${champ} : ${i.fields[champ]}`));
+      }
+      const lien = creer("a", "Ouvrir sur le site du labo");
+      lien.href = i.url; lien.target = "_blank"; lien.rel = "noopener";
+      fiche.appendChild(lien);
+    }
+    bloc.appendChild(fiche);
+    return bloc;
+  }
+
+  // --- examens ----------------------------------------------------------------
+  function ajouterExamen(ids, libelle, coche, note, ligne) {
+    const rangee = creer("label", undefined, "imp-case");
+    const boite = creer("input");
+    boite.type = "checkbox";
+    boite.checked = coche;
+    rangee.append(boite, creer("span", libelle));
+    const detail = creer("div", [note, ligne ? `lu : « ${ligne.trim()} »` : "ajouté à la main"].filter(Boolean).join(" — "),
+      "imp-detail" + (note ? " imp-note" : ""));
+    els.impExamens.append(rangee, blocTubes(ids), detail);
+    examens.push({ ids, label: libelle, boite });
+    boite.addEventListener("change", () => { els.impExamensOk.checked = false; recalculer(); });
+  }
+
+  function chercher() {
+    els.impTrouves.textContent = "";
+    const texte = els.impRecherche.value.trim();
+    if (!texte || !labo) return;
+    const res = labo.search(texte, 8);
+    if (!res.length) els.impTrouves.appendChild(creer("div", "Aucun examen trouvé.", "hint"));
+    for (const r of res) {
+      const b = creer("button", `+ ${r.label.slice(0, 70)}`, "secondary");
+      b.type = "button";
+      b.style.display = "block";
+      b.style.margin = "4px 0";
+      b.addEventListener("click", () => {
+        ajouterExamen([r.id], r.label, true, "", "");
+        els.impTrouves.textContent = "";
+        els.impRecherche.value = "";
+        els.impExamensOk.checked = false;
+        recalculer();
+      });
+      els.impTrouves.append(b, blocTubes([r.id]));
+    }
+  }
+  els.btnImpChercher.addEventListener("click", chercher);
+  els.impRecherche.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); chercher(); } });
+
+  // --- tubes ------------------------------------------------------------------
+  const tubes = {};
+  for (const couleur of TP) {
+    const cellule = creer("div");
+    const champ = creer("input");
+    champ.type = "number"; champ.min = 0; champ.max = 20; champ.inputMode = "numeric"; champ.value = "0";
+    cellule.append(creer("div", couleur), champ);
+    els.impTubes.appendChild(cellule);
+    tubes[couleur] = champ;
+  }
+  [...Object.values(tubes), els.impNbAutres, els.impAutres].forEach((el) =>
+    el.addEventListener("input", () => { els.impExamensOk.checked = false; compter(); }));
+
+  const totalTubes = () => TP.reduce((s, c) => s + entier(tubes[c].value), 0) + entier(els.impNbAutres.value);
+
+  function compter() {
+    const n = totalTubes();
+    els.impIdentification.textContent = `Étiquettes d'identification : ${n} tube(s)/flacon(s) + 1 fiche = ${Math.min(30, n + 1)}`;
+    resume();
+  }
+
+  function resume() {
+    const p = patientCourant();
+    const retenus = examens.filter((e) => e.boite.checked).map((e) => e.label);
+    const ecartes = examens.filter((e) => !e.boite.checked
+      && !(e.label === "Plaquettes seules" && retenus.includes("NFS · plaquettes"))).map((e) => e.label);
+    els.impResume.textContent = (plan && plan.analyticalTubeCount === null ? "⚠︎ Le moteur n'a PAS validé le total des tubes. " : "")
+      + (ecartes.length ? `⚠︎ Proposés mais NON cochés : ${ecartes.join(", ")}. ` : "")
+      + (p ? `Impression pour ${patientLabel(p)}, RDV ${els.impImpRdv.value || "?"}${els.impHeureDef.checked ? " (heure à définir)" : ""} : ${Math.min(30, totalTubes() + 1)} étiquette(s) d'identification + 1 étiquette de boîte + ${ORDO.texteEtiquettesAlerte("", alertesAImprimer()).length} étiquette(s) d'alerte.` : "");
+  }
+  els.impImpRdv.addEventListener("input", resume);
+  els.impHeureDef.addEventListener("change", resume);
+
+  function recalculer() {
+    const ids = [...new Set(examens.filter((e) => e.boite.checked).flatMap((e) => e.ids))];
+    els.impConsignes.textContent = "";
+    plan = null;
+    let couleurs = { Bleu: 0, Jaune: 0, Vert: 0, Violet: 0, Gris: 0 }, autres = [];
+    if (ids.length) {
+      try { plan = labo.plan({ analysisIds: ids }); } catch (e) { alerte(els.impTotal, e.message, "#b3261e"); return; }
+      [couleurs, autres] = ORDO.resumeTubes(plan);
+    }
+    for (const c of TP) tubes[c].value = String(couleurs[c]);
+    els.impAutres.value = [...new Set(autres)].map((a) => `${autres.filter((x) => x === a).length} ${a}`).join(", ");
+    els.impNbAutres.value = String(autres.length);
+    if (!plan) alerte(els.impTotal, "Cochez au moins un examen.", "#b3261e");
+    else if (plan.analyticalTubeCount === null) {
+      alerte(els.impTotal, "TOTAL NON VALIDÉ par le moteur : vérifiez et corrigez les nombres vous-même (points en rouge).", "#b3261e");
+    } else alerte(els.impTotal, `${plan.analyticalTubeCount} tube(s) d'analyse d'après les règles du cabinet`, "#047857");
+    if (plan) consignes(ids);
+    majAlertes(ids);
+    compter();
+  }
+
+  function consignes(ids) {
+    const noms = (liste) => [...new Set(liste)].map((i) => labo.get(i).record.label).join(", ");
+    const groupes = new Map();
+    for (const issue of plan.issues) {
+      const k = `${issue.level}|${issue.message}`;
+      if (!groupes.has(k)) groupes.set(k, { ...issue, analysisIds: [] });
+      groupes.get(k).analysisIds.push(...issue.analysisIds);
+    }
+    els.impConsignes.appendChild(creer("b", "Quel tube pour quels examens :"));
+    const comptes = new Set();
+    for (const t of [...plan.tubes, ...plan.otherContainers]) {
+      t.analyses.forEach((a) => comptes.add(a.id));
+      const ligne = creer("div", undefined, "imp-tubes-examen");
+      ligne.append(pastille(t.color || "autre", t.label), creer("div", noms(t.analyses.map((a) => a.id))));
+      els.impConsignes.appendChild(ligne);
+    }
+    const sans = ids.filter((i) => !comptes.has(i));
+    if (sans.length) els.impConsignes.appendChild(creer("div", "⛔ Aucun tube compté pour : " + noms(sans), "imp-rouge"));
+    const ajouter = (texte, couleur) => {
+      const d = creer("div", texte, "hint");
+      if (couleur) d.style.color = couleur;
+      els.impConsignes.appendChild(d);
+    };
+    [...groupes.values()].sort((a, b) => (a.level !== "blocking") - (b.level !== "blocking")).forEach((i) =>
+      ajouter(`${i.level === "blocking" ? "⛔" : "⚠︎"} ${noms(i.analysisIds)} : ${i.message}`,
+        i.level === "blocking" ? "#b3261e" : "#b45309"));
+    if (plan.purge) ajouter("ℹ︎ Tube de purge neutre avant le premier tube bleu (sans étiquette d'identification).");
+    const jeun = plan.fasting.filter((f) => f.hours === 12);
+    if (jeun.length) ajouter("ℹ︎ À jeun 12 h : " + jeun.map((f) => f.label).join(", "));
+    if (plan.shortestKnownTransportHours !== null) {
+      ajouter(`ℹ︎ Délai d'acheminement connu le plus court : ${plan.shortestKnownTransportHours} h`
+        + (plan.shortestKnownTransportCoversWholeSelection ? "" : " (ne couvre pas tout le bilan)"));
+    }
+    if (plan.labOnly.length) ajouter("ℹ︎ À faire au laboratoire : " + plan.labOnly.map((x) => x.name).join(", "));
+  }
+
+  // --- alertes ------------------------------------------------------------------
+  const alertesAImprimer = () => els.impAlertesTexte.value.split("\n").map((x) => x.trim()).filter(Boolean);
+  function majAlertes(ids) {
+    els.impAlertes.textContent = "";
+    const liste = ids.length ? ORDO.alertes(ids.map(info), plan) : [];
+    if (!liste.length) els.impAlertes.appendChild(creer("div", "Aucune alerte repérée (vérifiez tout de même l'ordonnance).", "hint"));
+    for (const a of liste) {
+      const titre = creer("div", a.court, "imp-alerte");
+      titre.style.color = a.etiquette ? "#b3261e" : "#6b7280";
+      if (a.etiquette) titre.style.fontSize = "17px";
+      els.impAlertes.append(titre, creer("div", `${a.detail} (${a.examens.join(", ")})`, "imp-tubes-examen"));
+    }
+    els.impAlertesTexte.value = liste.filter((a) => a.etiquette).map((a) => a.court).join("\n");
+    resume();
+  }
+  els.impAlertesTexte.addEventListener("input", () => resume());
+
+  // --- analyse ----------------------------------------------------------------
+  function vider() {
+    lignes = []; examens = []; oublis = []; plan = null;
+    els.impResultat.hidden = true;
+    els.impNouveau.hidden = true;
+    for (const el of [els.impExamens, els.impOublis, els.impTrouves, els.impConsignes, els.impAlertes]) el.textContent = "";
+    els.impAlertesTexte.value = "";
+    for (const el of [els.impPatient, els.impImpDate, els.impImpPrescripteur, els.impImpRdv, els.impRecherche]) el.value = "";
+    els.impPatientInfo.textContent = els.impPatientAlerte.textContent = "";
+    els.impIdentiteOk.checked = els.impExamensOk.checked = els.impHeureDef.checked = false;
+    setStatus(els.impStatut, "");
+    setStatus(els.impEtat, "");
+  }
+  els.btnImpVider.addEventListener("click", () => { vider(); els.impTexte.value = ""; });
+  els.impTexte.addEventListener("input", () => { if (!els.impResultat.hidden) vider(); });
+
+  els.btnImpAnalyser.addEventListener("click", () => {
+    vider();
+    if (!labo) { setStatus(els.impEtat, "Chargez d'abord le pack labo (bouton en haut).", "err"); return; }
+    lignes = els.impTexte.value.split(/\r?\n/).filter((l) => l.trim());
+    if (!lignes.length) { setStatus(els.impEtat, "Collez d'abord le texte de l'ordonnance.", "err"); return; }
+    els.impResultat.hidden = false;
+    listePatients();
+    const res = ORDO.trouverPatients(lignes, patients);
+    if (ORDO.identiteSure(res)) {
+      els.impPatient.value = patientLabel(res[0][1]);
+      patientChoisi();
+      alerte(els.impPatientAlerte, "Reconnu sur l'ordonnance : " + res[0][2].join(", "), "#047857");
+    } else if (res.length) {
+      alerte(els.impPatientAlerte, "Identité à confirmer. Ressemblances : " + res.slice(0, 3).map((r) => patientLabel(r[1])).join(" ; "), "#b45309");
+    } else {
+      alerte(els.impPatientAlerte, "Aucun patient de la liste reconnu : choisissez-le, ou « + Nouveau patient ».", "#b3261e");
+    }
+    els.impImpDate.value = ORDO.dateOrdonnance(lignes);
+    els.impImpPrescripteur.value = ORDO.prescripteur(lignes);
+
+    const trouves = ORDO.trouverExamens(lignes);
+    trouves.forEach((t) => ajouterExamen(t.ids, t.label, t.coche, t.note, t.ligne));
+    if (!trouves.length) els.impExamens.appendChild(creer("div", "Aucun examen reconnu : ajoutez-les ci-dessous.", "imp-alerte"));
+
+    const fiche = patientCourant() || {};
+    const lu = ORDO.extraireIdentite(lignes);
+    oublis = ORDO.lignesNonReconnues(lignes, [fiche.nom, fiche.prenom, fiche.nomNaissance, lu.nom, lu.prenom, lu.nom_naissance].map((x) => x || ""));
+    els.impOublis.hidden = !oublis.length;
+    if (oublis.length) {
+      els.impOublis.appendChild(creer("b", "⚠︎ Texte lu mais NON reconnu : vérifiez qu'aucun examen ne s'y cache"));
+      for (const [ligne, mots] of oublis) {
+        const rangee = creer("div", `« ${ligne} » → non compris : ${mots} `);
+        const b = creer("button", "Chercher", "secondary");
+        b.type = "button";
+        b.addEventListener("click", () => { els.impRecherche.value = mots; chercher(); });
+        rangee.appendChild(b);
+        els.impOublis.appendChild(rangee);
+      }
+      const rangee = creer("label", undefined, "imp-case");
+      const boite = creer("input");
+      boite.type = "checkbox";
+      boite.id = "impOublisOk";
+      rangee.append(boite, creer("span", "J'ai traité ces lignes (examen ajouté, ou rien à ajouter)"));
+      els.impOublis.appendChild(rangee);
+    }
+    recalculer();
+  });
+
+  // --- report et impression -----------------------------------------------------
+  function manques() {
+    const m = [];
+    if (!patientCourant()) m.push("choisir le patient");
+    else if (!els.impIdentiteOk.checked) m.push("cocher « identité vérifiée »");
+    if (!totalTubes()) m.push("avoir au moins un tube");
+    const boite = document.getElementById("impOublisOk");
+    if (oublis.length && !(boite && boite.checked)) m.push("traiter les lignes non reconnues (cadre rouge) et cocher la case");
+    if (!els.impExamensOk.checked) m.push("cocher « examens et tubes vérifiés »");
+    if (m.length) setStatus(els.impStatut, "Il reste à : " + m.join(" ; ") + ".", "err");
+    return m.length > 0;
+  }
+
+  function remplirPreparation() {
+    selectPatientEverywhere(patientCourant());
+    els.prepDateOrdo.value = els.impImpDate.value.trim();
+    els.prepPrescripteur.value = els.impImpPrescripteur.value.trim();
+    els.prepDateRdv.value = els.impImpRdv.value.trim();
+    els.prepHeureDef.checked = els.impHeureDef.checked;
+    els.prepAutresTubes.value = els.impAutres.value.trim();
+    for (const c of TP) tubeInputs[c].value = String(entier(tubes[c].value));
+    prepExtra = entier(els.impNbAutres.value);
+    els.prepAlertes.value = alertesAImprimer().join(" ; ");
+    const commentaire = [];
+    if (plan && plan.fasting.some((f) => f.hours === 12)) commentaire.push("À jeun 12 h");
+    else if (ORDO.aJeun(lignes)) commentaire.push("À jeun");
+    if (plan && plan.purge && entier(tubes.Bleu.value)) commentaire.push("purge avant bleu");
+    els.prepCommentaire.value = commentaire.join(", ");
+    updatePrepPreview();
+  }
+
+  els.btnImpReporter.addEventListener("click", () => {
+    if (manques()) return;
+    remplirPreparation();
+    showModule("prep");
+    setStatus(els.statusPrep, "Préparation remplie, rien n'est encore imprimé : vérifiez, puis imprimez.", "ok");
+  });
+
+  els.btnImpImprimer.addEventListener("click", () => {
+    if (manques()) return;
+    const rdvOk = els.impHeureDef.checked ? /^\d{2}\/\d{2}\/\d{4}( \d{2}:\d{2})?$/ : /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/;
+    if (!rdvOk.test(els.impImpRdv.value.trim())) {
+      setStatus(els.impStatut, "Indiquez le jour et l'heure du rendez-vous (ou cochez « Heure à définir » et indiquez le jour).", "err");
+      return;
+    }
+    remplirPreparation();
+    showModule("prep");
+    els.btnImprimerIdent.click();   // identification d'abord, puis l'étiquette de la boîte (file d'attente)
+    els.btnImprimerPrep.click();
+  });
+})();
+// ORDO:fin
+// SERIE:debut
+// Logique des dates d'une série de rendez-vous (sans interface) : reprise à l'identique de
+// serie_rdv.py. telephone/test_serie.py vérifie que les deux donnent exactement les mêmes dates.
+// Une date est représentée par { y, m, j } (m : 1 à 12) ; jour de semaine : 0 = lundi.
+const SERIE = (function () {
+  const JOURS_COURTS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
+  const JOURS_LETTRES = ["Lu", "Ma", "Me", "Je", "Ve", "Sa", "Di"];
+  const MAX_RDV = 120;
+  const p2 = (n) => String(n).padStart(2, "0");
+
+  // midi, pour qu'un changement d'heure n'avance ni ne recule jamais d'un jour
+  const enDate = (d) => new Date(d.y, d.m - 1, d.j, 12);
+  const deDate = (dt) => ({ y: dt.getFullYear(), m: dt.getMonth() + 1, j: dt.getDate() });
+  const cle = (d) => `${d.y}-${p2(d.m)}-${p2(d.j)}`;
+  const jourSemaine = (d) => (enDate(d).getDay() + 6) % 7;
+  const plusJours = (d, n) => { const dt = enDate(d); dt.setDate(dt.getDate() + n); return deDate(dt); };
+  const compare = (a, b) => (cle(a) < cle(b) ? -1 : cle(a) > cle(b) ? 1 : 0);
+  const formater = (d) => `${p2(d.j)}/${p2(d.m)}/${d.y}`;
+
+  function paques(annee) {
+    const a = annee % 19, b = Math.floor(annee / 100), c = annee % 100;
+    const d = Math.floor(b / 4), e = b % 4;
+    const f = Math.floor((b + 8) / 25);
+    const g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4), k = c % 4;
+    const el = (32 + 2 * e + 2 * i - h - k) % 7;
+    const m = Math.floor((a + 11 * h + 22 * el) / 451);
+    const mois = Math.floor((h + el - 7 * m + 114) / 31);
+    const jour = ((h + el - 7 * m + 114) % 31) + 1;
+    return { y: annee, m: mois, j: jour };
+  }
+
+  // Jours fériés français (métropole) : { "AAAA-MM-JJ": nom }
+  function feries(annee) {
+    const p = paques(annee);
+    const r = {};
+    const ajoute = (d, nom) => { r[cle(d)] = nom; };
+    ajoute({ y: annee, m: 1, j: 1 }, "Jour de l'an");
+    ajoute(plusJours(p, 1), "Lundi de Pâques");
+    ajoute({ y: annee, m: 5, j: 1 }, "Fête du travail");
+    ajoute({ y: annee, m: 5, j: 8 }, "Victoire 1945");
+    ajoute(plusJours(p, 39), "Ascension");
+    ajoute(plusJours(p, 50), "Lundi de Pentecôte");
+    ajoute({ y: annee, m: 7, j: 14 }, "Fête nationale");
+    ajoute({ y: annee, m: 8, j: 15 }, "Assomption");
+    ajoute({ y: annee, m: 11, j: 1 }, "Toussaint");
+    ajoute({ y: annee, m: 11, j: 11 }, "Armistice 1918");
+    ajoute({ y: annee, m: 12, j: 25 }, "Noël");
+    return r;
+  }
+  const ferie = (d) => feries(d.y)[cle(d)] || null;
+
+  // Même jour du mois, `mois` mois plus tard (ramené à la fin du mois si le jour n'existe pas)
+  function ajouterMois(d, mois) {
+    const index = d.m - 1 + mois;
+    const y = d.y + Math.floor(index / 12), m = (((index % 12) + 12) % 12) + 1;
+    const dernier = new Date(y, m, 0).getDate();
+    return { y, m, j: Math.min(d.j, dernier) };
+  }
+
+  // Tous les jours de `debut` à `fin` (inclus) dont le jour de semaine est dans `jours` (ensemble)
+  function datesSerie(debut, fin, jours) {
+    const r = [];
+    let d = debut;
+    while (compare(d, fin) <= 0 && r.length <= MAX_RDV) {
+      if (jours.has(jourSemaine(d))) r.push(d);
+      d = plusJours(d, 1);
+    }
+    return r;
+  }
+
+  // « mar. 15/12/2026 08:30 » (sans heure si `heure` est vide)
+  const texteRdv = (d, heure) => `${JOURS_COURTS[jourSemaine(d)]} ${formater(d)}` + (heure ? ` ${heure}` : "");
+
+  // « 8h30 », « 08:30 », « 0830 », « 8 » -> « 08:30 » ; null si ce n'est pas une heure
+  function lireHeure(texte) {
+    const m = /^\s*(\d{1,2})\s*(?:[:hH]\s*(\d{2})?|(\d{2}))?\s*$/.exec(texte || "");
+    if (!m) return null;
+    const h = parseInt(m[1], 10), mn = parseInt(m[2] || m[3] || "0", 10);
+    return h < 24 && mn < 60 ? `${p2(h)}:${p2(mn)}` : null;
+  }
+
+  // « 15/12/2026 » (ou 15122026, avec un « mar. » devant ou une heure derrière) -> { y, m, j } ou null
+  function lireDate(texte) {
+    const m = /\d{1,2}\/\d{1,2}\/\d{2,4}/.exec(texte || "");
+    const chiffres = (m ? m[0] : texte || "").replace(/\D/g, "");
+    if (chiffres.length !== 8) return null;
+    const j = parseInt(chiffres.slice(0, 2), 10), mo = parseInt(chiffres.slice(2, 4), 10), y = parseInt(chiffres.slice(4), 10);
+    const dt = new Date(y, mo - 1, j, 12);
+    if (y < 1000 || dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== j) return null;
+    return { y, m: mo, j };
+  }
+
+  return { JOURS_COURTS, JOURS_LETTRES, MAX_RDV, paques, feries, ferie, ajouterMois, datesSerie, texteRdv,
+           lireHeure, lireDate, jourSemaine, cle, formater, compare, plusJours };
+})();
+// ===================== Série de rendez-vous (écran) =====================
+(function () {
+  const S = SERIE;
+  const jours = new Set();           // jours de la semaine cochés (0 = lundi)
+  const coches = new Map();          // date (clé) -> cochée ?
+  let ajoutees = [];                 // dates de remplacement ajoutées à la main
+  let dates = [], feriesARemplacer = [];
+  let plan = null;                   // impression en attente de confirmation
+  const entier = (v) => Math.max(0, parseInt(v, 10) || 0);
+  const creer = (tag, texte, classe) => {
+    const el = document.createElement(tag);
+    if (texte !== undefined) el.textContent = texte;
+    if (classe) el.className = classe;
+    return el;
+  };
+
+  // « Heure à définir » : seul le jour est écrit, on retire donc l'heure du champ de date.
+  function limiterAuJour(texteEl, caseEl) {
+    const couper = () => {
+      if (caseEl.checked) texteEl.value = texteEl.value.replace(/\s+\d{1,2}:\d{2}.*$/, "");
+      texteEl.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    caseEl.addEventListener("change", couper);
+    return couper;
+  }
+  const couperPrep = limiterAuJour(els.prepDateRdv, els.prepHeureDef);
+  els.prepRdvPicker.addEventListener("change", () => { if (els.prepHeureDef.checked) couperPrep(); });
+  els.prepHeureDef.addEventListener("change", updatePrepPreview);
+  const couperImp = limiterAuJour(els.impImpRdv, els.impHeureDef);
+  els.impImpRdvPicker.addEventListener("change", () => { if (els.impHeureDef.checked) couperImp(); });
+
+  // --- formulaire ------------------------------------------------------------------------
+  for (let i = 0; i < 7; i++) {
+    const etiquette = creer("label");
+    const caseJour = creer("input");
+    caseJour.type = "checkbox";
+    caseJour.addEventListener("change", () => { if (caseJour.checked) jours.add(i); else jours.delete(i); maj(); });
+    etiquette.append(creer("span", S.JOURS_LETTRES[i]), caseJour);
+    etiquette.dataset.jour = String(i);
+    els.serJours.append(etiquette);
+  }
+  const casesJours = () => Array.from(els.serJours.querySelectorAll("input"));
+  attachAutoFormat(els.serDebut, formatDDMMYYYY);
+  attachAutoFormat(els.serFin, formatDDMMYYYY);
+  attachAutoFormat(els.serAjout, formatDDMMYYYY);
+  attachAutoFormat(els.serHeure, formatHHMM);
+  attachCalendar(els.serDebut, els.serDebutPicker);
+  attachCalendar(els.serFin, els.serFinPicker);
+  attachCalendar(els.serAjout, els.serAjoutPicker);
+  els.serDebut.addEventListener("input", () => {
+    // premier jour choisi et aucun jour coché : on propose son jour de la semaine
+    const d = S.lireDate(els.serDebut.value);
+    if (d && !jours.size) { jours.add(S.jourSemaine(d)); casesJours()[S.jourSemaine(d)].checked = true; }
+    maj();
+  });
+  [els.serFin, els.serHeure].forEach((el) => el.addEventListener("input", maj));
+  els.serHeureDef.addEventListener("change", maj);
+  els.serIdent.addEventListener("change", maj);
+  els.serDurees.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    const d = S.lireDate(els.serDebut.value);
+    if (!d) { setStatus(els.serStatut, "Indiquez d'abord le premier jour.", "err"); return; }
+    els.serFin.value = S.formater(S.ajouterMois(d, parseInt(b.dataset.mois, 10)));
+    setStatus(els.serStatut, "");
+    maj();
+  }));
+
+  // --- liste des dates ---------------------------------------------------------------------
+  const heureChoisie = () => (els.serHeureDef.checked ? "" : S.lireHeure(els.serHeure.value));
+
+  function alertesTextes(f) {
+    const courtes = els.prepAlertes.value.split(";").map((x) => x.trim()).filter(Boolean);
+    return ORDO.texteEtiquettesAlerte(f.nom, courtes);
+  }
+
+  function maj() {
+    plan = null;
+    els.serConfirm.hidden = true;
+    const debut = S.lireDate(els.serDebut.value), fin = S.lireDate(els.serFin.value);
+    const generees = debut && fin && jours.size ? S.datesSerie(debut, fin, jours) : [];
+    const toutes = new Map();
+    for (const d of generees.concat(ajoutees)) toutes.set(S.cle(d), d);
+    dates = Array.from(toutes.values()).sort(S.compare);
+    els.serListe.textContent = "";
+    feriesARemplacer = [];
+    for (const d of dates) {
+      const cle = S.cle(d), ferie = S.ferie(d);
+      // Le labo est fermé les jours fériés : décochés d'office (on choisit une date de remplacement).
+      if (!coches.has(cle)) coches.set(cle, !ferie);
+      if (ferie) feriesARemplacer.push(d);
+      const ligne = creer("label");
+      const c = creer("input");
+      c.type = "checkbox";
+      c.checked = coches.get(cle);
+      c.addEventListener("change", () => { coches.set(cle, c.checked); resume(); });
+      let texte = S.texteRdv(d, "");
+      const note = ferie ? `   — LABO FERMÉ (${ferie})`
+        : (!generees.some((g) => S.cle(g) === cle) ? "   — date ajoutée" : "");
+      const t = creer("span", texte + note, ferie ? "ser-ferie" : "");
+      ligne.append(c, t);
+      els.serListe.append(ligne);
+    }
+    if (!dates.length) els.serListe.textContent = "Indiquez le premier jour, au moins un jour de la semaine et la date de fin.";
+    els.serFetes.hidden = !feriesARemplacer.length;
+    els.serFetes.textContent = feriesARemplacer.length
+      ? "⚠︎ Labo fermé (jour férié) : " + feriesARemplacer.map((d) => S.texteRdv(d, "")).join(", ")
+        + ". Ces dates sont décochées : ajoutez une date de remplacement ci-dessous." : "";
+    resume();
+  }
+
+  const selection = () => dates.filter((d) => coches.get(S.cle(d)));
+
+  function resume() {
+    const n = selection().length;
+    let t;
+    if (!dates.length) t = "";
+    else if (dates.length > S.MAX_RDV) t = `Plus de ${S.MAX_RDV} rendez-vous : raccourcissez la période.`;
+    else {
+      const f = prepFields();
+      const na = alertesTextes(f).length;
+      t = `${n} rendez-vous sélectionné(s) : ${n} étiquette(s) de boîte`
+        + (na ? ` + ${n * na} d'alerte` : "") + (els.serIdent.checked ? " + les étiquettes d'identification de chacun" : "")
+        + "." + (feriesARemplacer.length ? ` (${feriesARemplacer.length} jour(s) férié(s) à remplacer.)` : "");
+    }
+    els.serResume.textContent = t;
+  }
+
+  function ajouter() {
+    const d = S.lireDate(els.serAjout.value);
+    if (!d) { setStatus(els.serStatut, "Indiquez la date à ajouter (JJ/MM/AAAA).", "err"); return; }
+    const ferie = S.ferie(d);
+    if (ferie) {
+      setStatus(els.serStatut, `Le ${S.texteRdv(d, "")} est férié (${ferie}) : le laboratoire est fermé, choisissez un autre jour.`, "err");
+      return;
+    }
+    if (!ajoutees.some((x) => S.cle(x) === S.cle(d))) ajoutees.push(d);
+    els.serAjout.value = "";
+    setStatus(els.serStatut, "");
+    maj();
+  }
+  els.serBtnAjouter.addEventListener("click", ajouter);
+
+  // --- ouverture ---------------------------------------------------------------------------
+  els.btnOuvrirSerie.addEventListener("click", () => {
+    const f = prepFields();
+    if (!f.nom || !f.prenom) {
+      setStatus(els.statusPrep, "Choisissez d'abord le patient (et ses tubes) dans la préparation.", "err");
+      return;
+    }
+    els.serPatient.textContent = `${f.nom} ${f.prenom}`;
+    els.serTubes.textContent = "Tubes : " + (f.tubesLong || f.tubesTexte || "aucun");
+    // reprend le jour, l'heure et « heure à définir » saisis dans la préparation
+    const d = S.lireDate(f.dateRdv);
+    const h = /(\d{1,2}[:hH]\d{2})\s*$/.exec(f.dateRdv);
+    els.serHeureDef.checked = f.heureADefinir;
+    els.serHeure.value = h && !f.heureADefinir ? S.lireHeure(h[1]) || "" : "";
+    if (d && !S.lireDate(els.serDebut.value)) {
+      els.serDebut.value = S.formater(d);
+      els.serDebut.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    els.serIdent.checked = false;
+    setStatus(els.serStatut, "");
+    maj();
+    showModule("serie");
+  });
+  els.serBtnPrep.addEventListener("click", () => showModule("prep"));
+
+  // --- impression ----------------------------------------------------------------------------
+  els.serBtnImprimer.addEventListener("click", () => {
+    const choix = selection();
+    if (!choix.length || dates.length > S.MAX_RDV) {
+      setStatus(els.serStatut, "Aucun rendez-vous à imprimer (voir le message sous la liste).", "err");
+      return;
+    }
+    const heure = heureChoisie();
+    if (heure === null) {
+      setStatus(els.serStatut, "Indiquez l'heure (ex : 08:30) ou cochez « Heure à définir ».", "err");
+      return;
+    }
+    const f = prepFields();
+    let ident = null;
+    if (els.serIdent.checked) {
+      ident = identificationEtiquette(els.serStatut);
+      if (!ident) return;
+    }
+    const alertes = alertesTextes(f);
+    const heureDef = els.serHeureDef.checked;
+    const total = choix.length * (1 + alertes.length) + (ident ? choix.length * ident.copies : 0);
+    const feriesChoisis = choix.filter((d) => S.ferie(d)).map((d) => `${S.texteRdv(d, "")} (${S.ferie(d)})`);
+    const nonImprimes = dates.filter((d) => S.ferie(d) && !coches.get(S.cle(d))).map((d) => `${S.texteRdv(d, "")} (${S.ferie(d)})`);
+    let t = `${f.nom} ${f.prenom}\n${choix.length} rendez-vous, du ${S.texteRdv(choix[0], "")} au ${S.texteRdv(choix[choix.length - 1], "")}\n`
+      + (heureDef ? "Heure à définir" : `Heure : ${heure}`) + `\n\n• ${choix.length} étiquette(s) de boîte`;
+    if (alertes.length) t += `\n• ${choix.length * alertes.length} étiquette(s) d'alerte`;
+    if (ident) t += `\n• ${choix.length * ident.copies} étiquette(s) d'identification (${ident.nbTubes} tube(s) + 1 fiche, pour chaque rendez-vous)`;
+    t += `\n\nTotal : ${total} étiquettes.`;
+    if (feriesChoisis.length) t += `\n\n⚠︎ LE LABO EST FERMÉ ces jours fériés, pourtant sélectionnés : ${feriesChoisis.join(", ")}`;
+    if (nonImprimes.length) t += `\n\nNon imprimés (labo fermé) : ${nonImprimes.join(", ")}\nPensez à ajouter une date de remplacement si besoin.`;
+    els.serConfirmTexte.textContent = t;
+    els.serConfirm.hidden = false;
+    plan = { choix, heure, heureDef, f, alertes, ident };
+    els.serConfirm.scrollIntoView({ block: "center" });
+  });
+  els.serBtnNon.addEventListener("click", () => { els.serConfirm.hidden = true; plan = null; });
+
+  els.serBtnOui.addEventListener("click", async () => {
+    if (!plan) return;
+    const { choix, heure, heureDef, f, alertes, ident } = plan;
+    els.serConfirm.hidden = true;
+    plan = null;
+    els.serBtnImprimer.disabled = true;
+    const alertesCanvas = alertes.map((t) => composeLibreCanvas(t, true));
+    let faits = 0;
+    try {
+      for (const d of choix) {
+        // même ordre que sur le Mac : boîte, alertes, identification (un rendez-vous après l'autre)
+        await printQueued(els.serStatut, composePrepCanvas(f, S.texteRdv(d, heure), heureDef), 1);
+        for (const c of alertesCanvas) await printQueued(els.serStatut, c, 1);
+        if (ident) await printQueued(els.serStatut, ident.canvas, ident.copies);
+        faits++;
+        setStatus(els.serStatut, `Série en cours : ${faits} / ${choix.length} rendez-vous imprimés (dernier : ${S.texteRdv(d, "")})…`);
+      }
+      setStatus(els.serStatut, `Série imprimée : ${choix.length} rendez-vous (dernier : ${S.texteRdv(choix[choix.length - 1], "")}).`, "ok");
+    } catch (e) {
+      setStatus(els.serStatut, `Erreur :\n${e.message || e}\n\n` + (faits
+        ? `Rendez-vous terminés : ${faits}. Le suivant (${S.texteRdv(choix[faits], "")}) est peut-être incomplet : vérifiez-le, puis relancez la série à partir de cette date (décochez les précédents).`
+        : "Rien n'est sorti pour le premier rendez-vous."), "err");
+    } finally {
+      els.serBtnImprimer.disabled = false;
+    }
+  });
+})();
+// SERIE:fin
   // Au chargement : tentative de reconnexion silencieuse à l'imprimante déjà appairée.
   tryAutoConnect().then((ok) => {
     if (ok) els.printerInfo.textContent = "Imprimante connectée automatiquement.";
