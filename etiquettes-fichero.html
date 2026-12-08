@@ -463,6 +463,17 @@
   .tile.tile-vaccin { background: linear-gradient(135deg, var(--accent-vaccin), var(--accent-vaccin-dark)); }
   .tile.tile-nomseul { background: linear-gradient(135deg, var(--accent-nomseul), var(--accent-nomseul-dark)); }
   .tile.tile-libre { background: linear-gradient(135deg, var(--accent-libre), var(--accent-libre-dark)); grid-column: 1 / -1; min-height: 58px; }
+/* CABINETS:debut */
+  .cabinets { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; }
+  .cab { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 64px; margin: 0; padding: 8px 6px;
+    border: 2px solid var(--cab); border-radius: 14px; background: #fff; color: var(--cab); font-size: 16px; font-weight: 700; line-height: 1.2; }
+  .cab small { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; opacity: .8; }
+  .cab-antoine { --cab: #1e3a8a; }
+  .cab-sebastien { --cab: #9d174d; }
+  .cab.actif { background: var(--cab); color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
+  #cabinetBandeau { display: none; margin: 0 0 10px; padding: 7px 10px; border-radius: 10px; color: #fff; font-weight: 700; text-align: center; font-size: 14px; }
+  body:has(#moduleHome[hidden]) #cabinetBandeau { display: block; }
+/* CABINETS:fin */
   .liste-patients {
     display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 8px;
     background: #fff; border: 1px solid rgba(15,23,42,0.06); border-radius: 20px;
@@ -491,7 +502,16 @@
 </div>
 <div id="printerInfo"></div>
 
+<!-- BANDEAU:debut -->
+<div id="cabinetBandeau"></div>
+<!-- BANDEAU:fin -->
 <div id="moduleHome">
+<!-- CABINETS:debut -->
+  <div class="cabinets" role="group" aria-label="Choisir le cabinet">
+    <button class="cab cab-antoine" type="button" data-cabinet="antoine"><small>Cabinet</small>Antoine GRAVIER</button>
+    <button class="cab cab-sebastien" type="button" data-cabinet="sebastien"><small>Cabinet de</small>Sébastien</button>
+  </div>
+<!-- CABINETS:fin -->
   <div class="tile-grid">
     <button class="tile tile-patient" type="button" data-module="patient"><span class="tile-ico">🏷️</span>Étiquettes prélèvements</button>
     <button class="tile tile-preleveur" type="button" data-module="preleveur"><span class="tile-ico">⏱️</span>Horodatage et préleveur</button>
@@ -1424,7 +1444,7 @@
   const NOTIFY_UUID = "00002af0-0000-1000-8000-00805f9b34fb";
 
   // --- Mémorisation des patients (localStorage, propre à ce téléphone) ---
-  const PATIENTS_KEY = "fichero_patients_v1";
+  let PATIENTS_KEY = "fichero_patients_v1";
 
   function loadPatients() {
     try {
@@ -1437,7 +1457,30 @@
 
   // Date de la liste des patients : celle du fichier patients.json au moment du chargement, pour comparer
   // d'un téléphone à l'autre (et avec le Mac) si on a bien la dernière version.
-  const PATIENTS_META_KEY = "fichero_patients_meta_v1";
+  let PATIENTS_META_KEY = "fichero_patients_meta_v1";
+// CABINETS:debut
+  // Deux cabinets, chacun sa liste de patients (jamais mélangées). Celui d'Antoine garde les clés
+  // d'origine : la liste déjà chargée sur le téléphone reste en place.
+  const CABINETS = {
+    antoine: { nom: "Cabinet Antoine GRAVIER", suffixe: "", couleur: "#1e3a8a", fichier: "AAA Liste des patients - Antoine GRAVIER" },
+    sebastien: { nom: "Cabinet de Sébastien", suffixe: "_seb", couleur: "#9d174d", fichier: "AAA Liste des patients - Sébastien" },
+  };
+  const CABINET_KEY = "fichero_cabinet_v1";
+  let cabinet = "antoine";
+  try { if (localStorage.getItem(CABINET_KEY) === "sebastien") cabinet = "sebastien"; } catch (e) { /* ignore */ }
+  function clesCabinet() {
+    PATIENTS_KEY = "fichero_patients_v1" + CABINETS[cabinet].suffixe;
+    PATIENTS_META_KEY = "fichero_patients_meta_v1" + CABINETS[cabinet].suffixe;
+  }
+  clesCabinet();
+  // Le nom du fichier dit à quel cabinet appartient la liste : elle ne peut pas partir dans l'autre.
+  function cabinetDuFichier(nom) {
+    const n = String(nom || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    if (n.includes("sebastien")) return "sebastien";
+    if (n.includes("antoine") || n.includes("gravier") || n === "patients.json") return "antoine";
+    return null;
+  }
+// CABINETS:fin
   function metaPatients() {
     try { return JSON.parse(localStorage.getItem(PATIENTS_META_KEY)) || {}; } catch (e) { return {}; }
   }
@@ -1487,11 +1530,13 @@
         alert("Format inattendu : ce fichier ne contient pas une liste de patients.");
         return;
       }
+      const cible = cabinetDuFichier(file.name) || cabinet;
       const ok = confirm(
-        `Remplacer la liste actuelle par les ${data.length} patients de ce fichier ?\n\n` +
-        "Ceci écrase la liste de patients stockée sur ce téléphone."
+        `${CABINETS[cible].nom} : remplacer sa liste par les ${data.length} patients de ce fichier ?\n\n` +
+        "La liste de l'autre cabinet n'est pas modifiée."
       );
       if (!ok) return;
+      if (cible !== cabinet) choisirCabinet(cible);
       patients = data.map((p) => ({ ...p, nomNaissance: p.nomNaissance || p.nom_naissance || "" }));
       savePatients(patients);
       localStorage.setItem(PATIENTS_META_KEY, JSON.stringify({ fichier: file.lastModified || 0, charge: Date.now() }));
@@ -2843,6 +2888,41 @@ function patientLabel(p) {
     setStatus(els.statusPatient, `Patient « ${patientLabel(record)} » enregistré.`, "ok");
   });
 
+// CABINETS-ECRAN:debut
+  function peindreCabinet() {
+    const c = CABINETS[cabinet];
+    for (const b of document.querySelectorAll(".cab")) {
+      b.classList.toggle("actif", b.dataset.cabinet === cabinet);
+      b.setAttribute("aria-pressed", b.dataset.cabinet === cabinet ? "true" : "false");
+    }
+    const bandeau = document.getElementById("cabinetBandeau");
+    bandeau.textContent = c.nom;
+    bandeau.style.background = c.couleur;
+    const titre = document.querySelector(".liste-patients .lp-titre");
+    if (titre) titre.textContent = `Patients · ${c.nom}`;
+    const aide = document.querySelector(".lp-aide");
+    if (aide) aide.innerHTML = `Choisir le fichier <b>${c.fichier}</b> : Fichiers › iCloud Drive › Antoine › 09 - Cabinet infirmier libéral › PATIENTS`;
+  }
+  // Changer de cabinet efface le patient en cours dans toutes les rubriques avant de changer de liste.
+  function choisirCabinet(c) {
+    if (!CABINETS[c] || c === cabinet) return;
+    for (const id of ["btnEffacerPrep", "btnEffacerNomseul", "btnImpVider", "btnEffacer"]) {
+      const b = document.getElementById(id);
+      if (b) b.click();
+    }
+    selectedPatientRecord = null;
+    cabinet = c;
+    try { localStorage.setItem(CABINET_KEY, c); } catch (e) { /* ignore */ }
+    clesCabinet();
+    patients = loadPatients();
+    refreshPatientPicker();
+    refreshNomseulPicker();
+    peindreCabinet();
+    afficherEtatPatients();
+  }
+  for (const b of document.querySelectorAll(".cab")) b.addEventListener("click", () => choisirCabinet(b.dataset.cabinet));
+  peindreCabinet();
+// CABINETS-ECRAN:fin
   els.btnImporterPatients.addEventListener("click", () => {
     els.importPatientsFile.click();
   });
@@ -5692,7 +5772,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "07ed2b5feb";
+  const VERSION_PAGE = "cb30ce8157";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
