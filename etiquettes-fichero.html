@@ -5956,7 +5956,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "dd0784f09d";
+  const VERSION_PAGE = "9e4083b23b";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
@@ -6064,7 +6064,14 @@ const SERIE = (function () {
       return (nom + " " + dosage).trim();
     }
 
-    return { cle, preparer, rechercher, CATEGORIES, categoriesPresentes, categorieParDefaut, ordonnerVariantes, etiquetteTexte };
+    // Entre parenthèses sous le nom : la molécule pour une marque, le nom commercial (princeps) pour un générique.
+    function secondaire(ligne, variante) {
+      if (ligne[1]) return ligne[1].split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+      if (variante && variante.length > 4 && variante[4]) return variante[4];
+      return "";
+    }
+
+    return { cle, preparer, rechercher, CATEGORIES, categoriesPresentes, categorieParDefaut, ordonnerVariantes, etiquetteTexte, secondaire };
   }
   // Lecture des médicaments d'une ordonnance : mêmes règles, mot pour mot, que ordo_medicaments.py
   // (vérifié par test_medic_ordo.py). Renvoie { items, ignorees }.
@@ -6240,7 +6247,7 @@ const SERIE = (function () {
         const lu = lirePosologie([reste].concat(b.suite).join(" "));
         const doutesPoso = lu.poso.length ? lu.doutes : ["posologie non lue : à cocher"];
         return { source: [b.source].concat(b.suite).join(" "), ligne: b.ligne, variante, texte: MED.etiquetteTexte(b.ligne[0], dose),
-          molecule: b.ligne[1], poso: lu.poso, doutes: doutes.concat(doutesPoso) };
+          molecule: MED.secondaire(b.ligne, variante), poso: lu.poso, doutes: doutes.concat(doutesPoso) };
       });
       return { items, ignorees };
     }
@@ -6251,7 +6258,7 @@ const SERIE = (function () {
   // Trois gestes : taper les premières lettres -> toucher le médicament -> toucher le dosage (les plus courants
   // d'abord, puis ceux déjà choisis) ; la posologie se coche si l'on veut, puis Imprimer. Même déroulé que sur le Mac.
   const MED = MedicLecture();
-  const MED_LISTE_KEY = "fichero_medicaments_v1";
+  const MED_LISTE_KEY = "fichero_medicaments_v2";
   const MED_USAGE_KEY = "fichero_medic_usage_v1";
   const MED_POSOLOGIES = [["matin", "MATIN"], ["midi", "MIDI"], ["soir", "SOIR"], ["coucher", "COUCHER"], ["besoin", "SI BESOIN"]];
   const MED_TAILLE_UNE_LIGNE = 38; // en dessous, le nom passe sur deux lignes pour rester gros
@@ -6283,12 +6290,12 @@ const SERIE = (function () {
   function medMoleculeLigne(ctx, molecule, nom, largeur, hautMax) {
     molecule = molecule.split(/\s+/).filter(Boolean).join(" ");
     if (!molecule || MED.cle(nom).includes(MED.cle(molecule))) return null;
-    let texte = `(${molecule.toLowerCase()})`;
+    let texte = `(${molecule})`;
     let fit = fitLines(ctx, texte, largeur, hautMax, false, 60, false);
     const parts = molecule.split(",").map((m) => m.trim()).filter(Boolean);
     if (fit.size < 14 && parts.length > 1) {
       const reste = parts.length - 1;
-      texte = `(${parts[0].toLowerCase()} + ${reste} autre${reste > 1 ? "s" : ""})`;
+      texte = `(${parts[0]} + ${reste} autre${reste > 1 ? "s" : ""})`;
       fit = fitLines(ctx, texte, largeur, hautMax, false, 60, false);
     }
     return fit;
@@ -6535,7 +6542,7 @@ const SERIE = (function () {
 
   function medCanvas() {
     return composeMedicamentCanvas($("medTexte").value.trim(), medTextePosologie(medCochees),
-      medMedicament ? medMedicament[1] : "");
+      medMedicament ? MED.secondaire(medMedicament, medVariante) : "");
   }
 
   function medApercu() {
@@ -6600,7 +6607,7 @@ const SERIE = (function () {
   }
 
   function medOrdoCanvas(c) {
-    return composeMedicamentCanvas(c.champ.value.trim(), medTextePosologie(c.cochees), c.item.molecule);
+    return composeMedicamentCanvas(c.champ.value.trim(), medTextePosologie(c.cochees), MED.secondaire(c.item.ligne, c.item.variante));
   }
 
   function medOrdoApercu(c) {
