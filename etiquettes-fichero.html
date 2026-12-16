@@ -530,6 +530,12 @@
   input.med-precision { width: 100%; box-sizing: border-box; margin: 0 0 12px; font-size: 16px; }
   .med-carte input.med-precision { margin: 0 0 8px; font-size: 15px; }
   .med-feuille textarea.med-precision { font-family: inherit; resize: vertical; }
+  .med-feuille-ligne { border-top: 1px solid #e3e7ee; padding: 8px 0; }
+  .med-feuille-nom { font-weight: 700; font-size: 16px; margin-bottom: 6px; }
+  .med-feuille-pil { display: flex; align-items: center; gap: 6px; font-size: 15px; margin-top: 6px; }
+  .med-feuille-pil input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent-medic); }
+  .med-feuille .med-puces { margin: 0; }
+  .med-feuille > button.secondary { width: 100%; margin: 8px 0; padding: 11px; font-size: 15px; }
   .med-feuille-boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
   .med-feuille-boutons button { flex: 1 1 auto; margin: 0; padding: 12px 14px; font-size: 16px; border-radius: 12px; }
   .med-choix-poso { display: flex; gap: 8px; margin: 0 0 6px; }
@@ -5971,7 +5977,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "3a663007da";
+  const VERSION_PAGE = "767f702132";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
@@ -7185,7 +7191,7 @@ function FeuillePilulier() {
   }
 
   function medFeuillePdf(champs) {
-    const { lignes, hors } = FEUILLE.repartir(medFeuilleMedicaments());
+    const { lignes, hors } = FEUILLE.repartir(champs.meds);
     return FEUILLE.feuille({ patient: champs.patient.value.trim().toUpperCase(),
       sous_titre: "REPÈRE DE PRÉPARATION • Quantités pour 1 journée",
       infos: champs.infos.value.split("\n").map((x) => x.trim()).filter(Boolean), lignes, hors, remarque: champs.remarque.value.trim(),
@@ -7239,8 +7245,39 @@ function FeuillePilulier() {
     carte.appendChild(titre);
     const aide = document.createElement("div");
     aide.className = "hint";
-    aide.textContent = "Tableau matin / midi / soir / coucher avec les quantités ci-dessus (corrigez-les d'abord si besoin). Seuls les médicaments cochés y figurent.";
+    aide.textContent = "Ajustez ci-dessous les moments de prise de la feuille (les étiquettes ne changent pas) : − et + règlent la quantité.";
     carte.appendChild(aide);
+    const tableau = document.createElement("div");
+    const champs = { meds: [] };
+    // copie des cartes cochées au moment où on (re)prend ; les réglages faits ici ne changent QUE la feuille
+    const reprendre = () => {
+      tableau.textContent = "";
+      champs.meds = medFeuilleMedicaments();
+      champs.meds.forEach((m) => {
+        const ligne = document.createElement("div");
+        ligne.className = "med-feuille-ligne";
+        const nom = document.createElement("div");
+        nom.className = "med-feuille-nom";
+        nom.textContent = m.nom;
+        const puces = document.createElement("div");
+        puces.className = "med-puces";
+        medPuces(puces, m.poso, null);
+        const lab = document.createElement("label");
+        lab.className = "med-feuille-pil";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = !!m.pilulier;
+        cb.addEventListener("change", () => { m.pilulier = cb.checked; });
+        lab.append(cb, " Au pilulier");
+        ligne.append(nom, puces, lab);
+        tableau.appendChild(ligne);
+      });
+    };
+    carte.appendChild(tableau);
+    const relire = medBouton("secondary", carte);
+    relire.textContent = "↻ Reprendre les quantités des cartes";
+    relire.addEventListener("click", reprendre);
+    reprendre();
     let patient = "", infos = "";
     if (typeof ORDO !== "undefined") {
       try {
@@ -7259,11 +7296,9 @@ function FeuillePilulier() {
       carte.append(l, element);
       return element;
     };
-    const champs = {
-      patient: champ("Patient", document.createElement("input"), patient),
-      infos: champ("En-tête (ordonnance, prescripteur…)", document.createElement("input"), infos),
-      remarque: champ("Remarques (imprimées en bas de la feuille)", document.createElement("textarea"), ""),
-    };
+    champs.patient = champ("Patient", document.createElement("input"), patient);
+    champs.infos = champ("En-tête (ordonnance, prescripteur…)", document.createElement("input"), infos);
+    champs.remarque = champ("Remarques (imprimées en bas de la feuille)", document.createElement("textarea"), "");
     champs.remarque.rows = 3;
     const boutons = document.createElement("div");
     boutons.className = "med-feuille-boutons";
