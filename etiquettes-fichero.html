@@ -5977,7 +5977,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "767f702132";
+  const VERSION_PAGE = "8ec46bd7d6";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
@@ -7193,7 +7193,6 @@ function FeuillePilulier() {
   function medFeuillePdf(champs) {
     const { lignes, hors } = FEUILLE.repartir(champs.meds);
     return FEUILLE.feuille({ patient: champs.patient.value.trim().toUpperCase(),
-      sous_titre: "REPÈRE DE PRÉPARATION • Quantités pour 1 journée",
       infos: champs.infos.value.split("\n").map((x) => x.trim()).filter(Boolean), lignes, hors, remarque: champs.remarque.value.trim(),
       edition: "Établi le " + new Date().toLocaleDateString("fr-FR") + " • à vérifier avec l'ordonnance" });
   }
