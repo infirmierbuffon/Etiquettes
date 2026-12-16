@@ -522,6 +522,16 @@
   button.med-puce { flex: 1 1 auto; min-width: 0; margin: 0; padding: 11px 14px; font-size: 16px; font-weight: 700; background: #fff;
     color: var(--accent-medic); border: 2px solid var(--accent-medic); border-radius: 12px; }
   button.med-puce.on { background: var(--accent-medic); color: #fff; }
+  .med-ordo-btn { margin-top: 14px; }
+  .med-carte { background: #fff; border: 1px solid #d9dee7; border-radius: 14px; padding: 10px 12px; margin: 10px 0; }
+  .med-carte-l1 { display: flex; align-items: center; gap: 8px; }
+  .med-carte-l1 input[type="checkbox"] { width: 26px; height: 26px; flex: 0 0 auto; margin: 0; accent-color: var(--accent-medic); }
+  .med-carte-l1 .med-texte { flex: 1 1 auto; min-width: 0; margin: 0; }
+  .med-carte-l1 input[type="number"] { width: 58px; flex: 0 0 auto; text-align: center; font-size: 17px; margin: 0; }
+  select.med-select { width: 100%; margin: 8px 0 0; font-size: 15px; }
+  .med-carte .med-puces { margin: 10px 0 8px; }
+  .med-carte button.med-puce { padding: 8px 10px; font-size: 14px; }
+  .med-doute { color: #b45309; font-size: 13px; font-weight: 700; margin-top: 4px; }
   .med-bas { display: flex; align-items: center; gap: 8px; margin: 12px 0 10px; }
   button.med-imprimer { flex: 1 1 auto; padding: 16px 14px; font-size: 18px; border-radius: 12px; }
   .med-fois { font-size: 18px; color: #6b7280; }
@@ -1394,6 +1404,17 @@
     <div class="med-invite" id="medInvite"></div>
     <input type="search" id="medRecherche" class="med-champ" placeholder="Doli, Kardégic, paracétamol…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Rechercher un médicament">
     <div id="medZone"></div>
+    <button id="medOrdoBtn" class="secondary med-ordo-btn" type="button">📄 Lire une ordonnance</button>
+    <div id="medOrdo" hidden>
+      <div class="med-invite">Ordonnance → étiquettes médicaments</div>
+      <div class="hint" style="margin-top:0">1. Photographiez l'ordonnance. 2. Dans Photos, touchez « Texte en direct », sélectionnez tout, « Copier ». 3. Appui long dans la case ci-dessous, « Coller ».</div>
+      <textarea id="medOrdoTexte" rows="7" placeholder="Collez ici le texte de l'ordonnance" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+      <div class="buttons">
+        <button id="medOrdoAnalyser" class="btn-medic" type="button">Analyser</button>
+        <button id="medOrdoRetour" class="secondary" type="button">← Recherche</button>
+      </div>
+      <div id="medOrdoListe"></div>
+    </div>
     <div id="statusMed" class="status"></div>
     <div class="hint" id="medSource"></div>
   </div>
@@ -5935,7 +5956,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "821c9bb674";
+  const VERSION_PAGE = "dd0784f09d";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
@@ -6044,6 +6065,187 @@ const SERIE = (function () {
     }
 
     return { cle, preparer, rechercher, CATEGORIES, categoriesPresentes, categorieParDefaut, ordonnerVariantes, etiquetteTexte };
+  }
+  // Lecture des médicaments d'une ordonnance : mêmes règles, mot pour mot, que ordo_medicaments.py
+  // (vérifié par test_medic_ordo.py). Renvoie { items, ignorees }.
+  function MedicOrdo(MED) {
+    const MOTS_NON_MEDICAMENT = new Set(("prendre matin midi soir coucher comprime comprimes cp gelule gelules pendant jours jour fois par le la les au aux a si en cas de du des et avec sans pour traitement renouveler renouvelable boite boites mois semaine semaines qsp dose doses ampoule ampoules sachet sachets gouttes goutte cuillere cuilleres injection apres avant durant tous toutes chaque un une deux trois quatre ordonnance docteur dr patient patiente madame monsieur date rpps adeli tel rue avenue page").split(" "));
+    const POSOLOGIE_CLES = ["matin", "midi", "soir", "coucher", "besoin"];
+    const UNITE = "(?:mg|g|µg|mcg|microgrammes?|ui|u\\.i\\.|unit[eé]s?)";
+    const FIN = "(?![a-zµ\\u00e0-\\u00ff])";
+    const NB = "\\d+(?:[.,]\\d+)?";
+    const RE_PAIRE = new RegExp(`(${NB})\\s*/\\s*(${NB})\\s*(${UNITE})${FIN}`, "gi");
+    const RE_DOSE = new RegExp(`(${NB})\\s*(${UNITE})${FIN}`, "gi");
+    const RE_DOSE_ECRITE = new RegExp(`${NB}\\s*${UNITE}${FIN}(?:\\s*/\\s*${NB}\\s*${UNITE}?${FIN})*`, "i");
+    const RE_PUCE = /^\s*(?:\d{1,2}\s*[).\-:]\s+|[-•*·●▪►>]+\s*)/;
+
+    const cle = (t) => MED.cle(t);
+    const paires = (texte) => texte.replace(RE_PAIRE, (m, a, b, u) => `${a} ${u} / ${b} ${u}`);
+
+    // Les dosages écrits (mg, g, µg, UI) ramenés à une même unité : « 5/80 mg » -> [5, 80]. Seule la 1re série compte.
+    function nombres(texte) {
+      texte = paires(texte);
+      const premiere = RE_DOSE_ECRITE.exec(texte);
+      texte = premiere ? premiere[0] : "";
+      const valeurs = [];
+      for (const m of texte.matchAll(RE_DOSE)) {
+        let v = parseFloat(m[1].replace(",", "."));
+        const u = m[2].toLowerCase();
+        if (u === "g") v *= 1000;
+        else if (u === "µg" || u === "mcg" || u.startsWith("microgramme")) v /= 1000;
+        valeurs.push(Math.round(v * 10000) / 10000);
+      }
+      return valeurs;
+    }
+
+    function doseEcrite(texte) {
+      const m = RE_DOSE_ECRITE.exec(paires(texte));
+      if (!m) return "";
+      return m[0].replace(/microgrammes?|mcg/gi, "µg").split(/\s+/).join(" ").trim();
+    }
+
+    // ---- le médicament de la ligne ----
+    function trouverMedicament(texte, prepare, usage) {
+      const mots = cle(texte.replace(RE_PUCE, "")).split(" ").filter((m) => m && !/^\d+$/.test(m));
+      if (!mots.length || MOTS_NON_MEDICAMENT.has(mots[0]) || mots[0].length < 3) return null;
+      const premier = mots[0];
+      const candidats = MED.rechercher(prepare, premier, 400, usage);
+      let exacts = candidats.filter((l) => cle(l[0]).split(" ")[0] === premier);
+      if (!exacts.length && premier.length >= 6) exacts = candidats.filter((l) => cle(l[0]).split(" ")[0].startsWith(premier));
+      if (!exacts.length) return null;
+      const motsCommuns = (ligne) => {
+        const nom = cle(ligne[0]).split(" ");
+        let n = 0;
+        for (let i = 0; i < Math.min(nom.length, mots.length); i++) {
+          if (nom[i] !== mots[i]) break;
+          n++;
+        }
+        return n;
+      };
+      let meilleur = exacts[0];
+      for (const l of exacts) if (motsCommuns(l) > motsCommuns(meilleur)) meilleur = l;
+      const n = motsCommuns(meilleur);
+      return n === cle(meilleur[0]).split(" ").length || n >= 1 ? meilleur : null;
+    }
+
+    // ---- forme, dosage ----
+    const FORMES_DITES = [
+      ["I", /injectable|ampoule|seringue|injection|stylo|intramusculaire|sous cutane|\bsc\b|\bim\b|perfusion/i],
+      ["S", /suppositoire|\bsuppo\b|ovule/i],
+      ["B", /sirop|buvable|suspension|gouttes|\bgtt\b|sachet|cuillere/i],
+      ["A", /collyre|creme|pommade|\bgel\b|patch|inhal|spray|pulverisation|nasal/i],
+    ];
+
+    function formeDite(texte) {
+      const t = cle(texte);
+      for (const [code, regle] of FORMES_DITES) if (regle.test(t)) return code;
+      return null;
+    }
+
+    function egales(a, b) {
+      return a.length === b.length && a.every((v, i) => v === b[i]);
+    }
+
+    function choisirVariante(ligne, texte, deja) {
+      const doutes = [];
+      const nbs = nombres(texte);
+      let cat = formeDite(texte);
+      if (!MED.categoriesPresentes(ligne).includes(cat)) cat = MED.categorieParDefaut(ligne, deja);
+      // d'abord ce que l'on a déjà choisi, puis la forme la plus simple (« comprimé » avant « comprimé effervescent sécable »)
+      const ordre = ligne[2].map((v, i) => ({ v, i }))
+        .sort((a, b) => ((deja[b.v[0] + "|" + b.v[1]] || 0) - (deja[a.v[0] + "|" + a.v[1]] || 0))
+          || (a.v[1].split(/\s+/).filter(Boolean).length - b.v[1].split(/\s+/).filter(Boolean).length) || (a.i - b.i)).map((x) => x.v);
+      const dansCat = ordre.filter((v) => v[3] === cat);
+      if (nbs.length) {
+        let exact = dansCat.filter((v) => egales(nombres(v[0]), nbs));
+        if (!exact.length) exact = ordre.filter((v) => egales(nombres(v[0]), nbs));
+        if (exact.length) return { variante: exact[0], dose: exact[0][0], doutes };
+        doutes.push("dosage absent de la liste : à vérifier");
+        return { variante: (dansCat.length ? dansCat : ordre)[0], dose: doseEcrite(texte), doutes };
+      }
+      doutes.push("dosage non lu : à choisir");
+      const v = (dansCat.length ? dansCat : ordre)[0];
+      return { variante: v, dose: v[0], doutes };
+    }
+
+    // ---- posologie ----
+    const NOMBRES_MOTS = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4 };
+    const RE_SCHEMA = /(?:^|[^\d/])([0-9])\s*[-–/]\s*([0-9])\s*[-–/]\s*([0-9])(?:\s*[-–/]\s*([0-9]))?(?![\d/])/;
+    const RE_FOIS = /\b(\d|un|une|deux|trois|quatre)\s*(?:fois|x)\s*(?:par|\/|\ba)?\s*(?:jour|j\b)/;
+    const RE_HEURES = /toutes les\s*(\d{1,2})\s*(?:h|heures)|\bq\s*(\d{1,2})\s*h\b/;
+    const RE_BESOIN = /si besoin|au besoin|si douleur|si fievre|si necessaire|a la demande|en cas de|prn|douleurs?\b|fievre/;
+
+    function lirePosologie(texte) {
+      let t = texte.toLowerCase().replace(/’/g, "'").split(/\s+/).filter(Boolean).join(" ");
+      t = t.normalize("NFD").replace(/[̀-ͯ]/g, "");
+      const prises = new Set();
+      const doutes = [];
+      const m = RE_SCHEMA.exec(t);
+      if (m) {
+        ["matin", "midi", "soir", "coucher"].forEach((c, i) => {
+          const v = m[i + 1];
+          if (v !== undefined && parseInt(v, 10) > 0) prises.add(c);
+        });
+      }
+      if (/\bmatin\b|petit dejeuner|\bpdj\b/.test(t)) prises.add("matin");
+      if (/\bmidi\b|dejeuner|\bmidis\b/.test(t)) prises.add("midi");
+      if (/\bsoir\b|diner/.test(t)) prises.add("soir");
+      if (/coucher|se coucher|\bnuit\b|\bhs\b/.test(t)) prises.add("coucher");
+      if (!prises.size) {
+        const f = RE_FOIS.exec(t);
+        const h = RE_HEURES.exec(t);
+        if (f) {
+          const n = /^\d$/.test(f[1]) ? parseInt(f[1], 10) : NOMBRES_MOTS[f[1]];
+          if (n === 1) { prises.add("matin"); doutes.push("1 fois par jour : « matin » supposé"); }
+          else if (n === 2) { prises.add("matin"); prises.add("soir"); }
+          else if (n === 3) { prises.add("matin"); prises.add("midi"); prises.add("soir"); }
+          else if (n >= 4) { prises.add("matin"); prises.add("midi"); prises.add("soir"); prises.add("coucher"); }
+        } else if (h) {
+          const intervalle = parseInt(h[1] || h[2], 10);
+          if (intervalle >= 12) { prises.add("matin"); prises.add("soir"); }
+          else if (intervalle >= 7) { prises.add("matin"); prises.add("midi"); prises.add("soir"); }
+          else { prises.add("matin"); prises.add("midi"); prises.add("soir"); prises.add("coucher"); }
+        } else if (/par jour|\/ ?jour|\/ ?j\b|quotidien|journalier/.test(t)) {
+          prises.add("matin");
+          doutes.push("1 prise par jour : « matin » supposé");
+        }
+      }
+      if (RE_BESOIN.test(t)) prises.add("besoin");
+      return { poso: POSOLOGIE_CLES.filter((c) => prises.has(c)), doutes };
+    }
+
+    // ---- l'ordonnance entière ----
+    // Un mot qui n'est pas un mot courant, suivi d'un dosage : « Inconnuxyz 10 mg ».
+    function ressembleAUnMedicament(texte) {
+      const mots = cle(texte.replace(RE_PUCE, "")).split(" ").filter((m) => m && !/^\d+$/.test(m));
+      return mots.length > 0 && !MOTS_NON_MEDICAMENT.has(mots[0]) && mots[0].length >= 3 && new RegExp(RE_DOSE.source, "i").test(texte);
+    }
+
+    function lireMedicaments(lignes, prepare, usage = {}, dejaParNom = {}) {
+      const blocs = [];
+      const ignorees = [];
+      for (const brute of lignes) {
+        const texte = brute.split(/\s+/).filter(Boolean).join(" ");
+        if (!texte) continue;
+        const ligne = trouverMedicament(texte, prepare, usage);
+        if (ligne) blocs.push({ source: texte, ligne, suite: [] });
+        else if (ressembleAUnMedicament(texte)) { ignorees.push(texte); blocs.push(null); } // nom inconnu + dosage : pas avalé par la ligne d'avant
+        else if (blocs.length && blocs[blocs.length - 1]) blocs[blocs.length - 1].suite.push(texte); // posologie sur la ligne suivante
+        else ignorees.push(texte);
+      }
+      const items = blocs.filter(Boolean).map((b) => {
+        const { variante, dose, doutes } = choisirVariante(b.ligne, b.source, dejaParNom[b.ligne[0]] || {});
+        const m = RE_DOSE_ECRITE.exec(b.source);
+        const reste = m ? b.source.slice(m.index + m[0].length) : b.source;
+        const lu = lirePosologie([reste].concat(b.suite).join(" "));
+        const doutesPoso = lu.poso.length ? lu.doutes : ["posologie non lue : à cocher"];
+        return { source: [b.source].concat(b.suite).join(" "), ligne: b.ligne, variante, texte: MED.etiquetteTexte(b.ligne[0], dose),
+          molecule: b.ligne[1], poso: lu.poso, doutes: doutes.concat(doutesPoso) };
+      });
+      return { items, ignorees };
+    }
+
+    return { lireMedicaments, lirePosologie, nombres };
   }
   // ===================== Étiquette médicament =====================
   // Trois gestes : taper les premières lettres -> toucher le médicament -> toucher le dosage (les plus courants
@@ -6385,6 +6587,181 @@ const SERIE = (function () {
     medReinit();
     medChargerListe().then((ok) => { if (ok && medEtat === "recherche") medRafraichirResultats(); });
   });
+
+  // ---- ordonnance -> étiquettes : les médicaments lus, avec dosage et posologie, imprimés d'un coup ----
+  const MED_ORDO = MedicOrdo(MED);
+  let medOrdoCartes = [];
+
+  function medOrdoOuvrir(ouvert) {
+    $("medOrdo").hidden = !ouvert;
+    for (const el of [medEls.recherche, medEls.zone, medEls.invite, $("medOrdoBtn")]) el.hidden = ouvert;
+    medEls.statut.textContent = "";
+    if (ouvert) { $("medOrdoListe").innerHTML = ""; $("medOrdoTexte").focus(); } else { medReinit(); }
+  }
+
+  function medOrdoCanvas(c) {
+    return composeMedicamentCanvas(c.champ.value.trim(), medTextePosologie(c.cochees), c.item.molecule);
+  }
+
+  function medOrdoApercu(c) {
+    if (!c.champ.value.trim()) { c.canvas.getContext("2d").clearRect(0, 0, c.canvas.width, c.canvas.height); return; }
+    paintPreview(c.canvas, medOrdoCanvas(c));
+  }
+
+  function medOrdoMajBouton() {
+    const bouton = $("medOrdoImprimer");
+    if (!bouton) return;
+    const n = medOrdoCartes.filter((c) => c.coche.checked && c.champ.value.trim()).length;
+    bouton.textContent = n ? `🖨️ Imprimer ${n} étiquette${n > 1 ? "s" : ""}` : "Rien à imprimer";
+    bouton.disabled = !n;
+  }
+
+  function medOrdoCarte(parent, item) {
+    const c = { item, cochees: new Set(item.poso) };
+    const carte = document.createElement("div");
+    carte.className = "med-carte";
+    const l1 = document.createElement("div");
+    l1.className = "med-carte-l1";
+    c.coche = document.createElement("input");
+    c.coche.type = "checkbox";
+    c.coche.checked = true;
+    c.coche.setAttribute("aria-label", "Imprimer cette étiquette");
+    c.coche.addEventListener("change", medOrdoMajBouton);
+    c.champ = document.createElement("input");
+    c.champ.type = "text";
+    c.champ.className = "med-texte";
+    c.champ.autocomplete = "off";
+    c.champ.value = item.texte;
+    c.champ.addEventListener("input", () => { medOrdoApercu(c); medOrdoMajBouton(); });
+    c.copies = document.createElement("input");
+    c.copies.type = "number";
+    c.copies.value = "1";
+    c.copies.min = "1";
+    c.copies.max = "30";
+    c.copies.setAttribute("aria-label", "Nombre d'étiquettes");
+    l1.append(c.coche, c.champ, c.copies);
+    carte.appendChild(l1);
+    // les autres dosages du médicament, les plus courants d'abord
+    const deja = medUsage()[item.ligne[0]] || {};
+    const variantes = item.ligne[2].map((v, i) => ({ v, i }))
+      .sort((a, b) => ((deja[b.v[0] + "|" + b.v[1]] || 0) - (deja[a.v[0] + "|" + a.v[1]] || 0)) || (a.i - b.i)).map((x) => x.v).slice(0, 60);
+    if (!variantes.includes(item.variante)) variantes.unshift(item.variante);
+    if (variantes.length > 1) {
+      const sel = document.createElement("select");
+      sel.className = "med-select";
+      sel.setAttribute("aria-label", "Dosage");
+      variantes.forEach((v, k) => {
+        const o = document.createElement("option");
+        o.value = String(k);
+        o.textContent = `${v[0] || "(sans dosage)"}  ·  ${v[1]}`;
+        if (v === item.variante) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.addEventListener("change", () => {
+        item.variante = variantes[parseInt(sel.value, 10)];
+        c.champ.value = MED.etiquetteTexte(item.ligne[0], item.variante[0]);
+        medOrdoApercu(c);
+      });
+      carte.appendChild(sel);
+    }
+    const puces = document.createElement("div");
+    puces.className = "med-puces";
+    for (const [cle, libelle] of MED_POSOLOGIES) {
+      const p = medBouton("med-puce" + (c.cochees.has(cle) ? " on" : ""), puces);
+      p.textContent = libelle === "SI BESOIN" ? "Si besoin" : libelle.charAt(0) + libelle.slice(1).toLowerCase();
+      p.setAttribute("aria-pressed", c.cochees.has(cle) ? "true" : "false");
+      p.addEventListener("click", () => {
+        if (c.cochees.has(cle)) c.cochees.delete(cle); else c.cochees.add(cle);
+        p.classList.toggle("on", c.cochees.has(cle));
+        p.setAttribute("aria-pressed", c.cochees.has(cle) ? "true" : "false");
+        medOrdoApercu(c);
+      });
+    }
+    carte.appendChild(puces);
+    const wrap = document.createElement("div");
+    wrap.className = "preview-wrap";
+    c.canvas = document.createElement("canvas");
+    c.canvas.className = "preview-canvas";
+    c.canvas.width = 400;
+    c.canvas.height = 96;
+    wrap.appendChild(c.canvas);
+    carte.appendChild(wrap);
+    const src = document.createElement("div");
+    src.className = "hint";
+    src.textContent = "Ordonnance : " + item.source;
+    carte.appendChild(src);
+    if (item.doutes.length) {
+      const d = document.createElement("div");
+      d.className = "med-doute";
+      d.textContent = "⚠ " + item.doutes.join(" · ");
+      carte.appendChild(d);
+    }
+    parent.appendChild(carte);
+    medOrdoApercu(c);
+    return c;
+  }
+
+  function medOrdoAnalyser() {
+    if (!medPrepare) { medEls.statut.textContent = "La liste des médicaments n'est pas chargée."; return; }
+    const lignes = $("medOrdoTexte").value.split(/\r?\n/).filter((l) => l.trim());
+    const liste = $("medOrdoListe");
+    liste.innerHTML = "";
+    medOrdoCartes = [];
+    if (!lignes.length) { medEls.statut.textContent = "Collez d'abord le texte de l'ordonnance."; return; }
+    medEls.statut.textContent = "";
+    const usage = {};
+    const deja = {};
+    for (const [nom, u] of Object.entries(medUsage())) {
+      usage[nom] = u._ || 0;
+      deja[nom] = Object.fromEntries(Object.entries(u).filter(([k]) => k !== "_"));
+    }
+    const lecture = MED_ORDO.lireMedicaments(lignes, medPrepare, usage, deja);
+    const n = lecture.items.length;
+    const titre = document.createElement("div");
+    titre.className = "med-titre";
+    titre.textContent = n ? `${n} médicament${n > 1 ? "s" : ""} repéré${n > 1 ? "s" : ""}` : "Aucun médicament repéré";
+    liste.appendChild(titre);
+    if (n) {
+      const h = document.createElement("div");
+      h.className = "hint";
+      h.textContent = "Vérifiez, corrigez si besoin, puis imprimez.";
+      liste.appendChild(h);
+    }
+    for (const item of lecture.items) medOrdoCartes.push(medOrdoCarte(liste, item));
+    if (n) {
+      const b = medBouton("btn-medic med-imprimer", liste);
+      b.id = "medOrdoImprimer";
+      b.addEventListener("click", medOrdoImprimer);
+      medOrdoMajBouton();
+    }
+    if (lecture.ignorees.length) {
+      const h = document.createElement("div");
+      h.className = "hint";
+      h.textContent = "Lignes non reconnues comme médicament (à chercher à la main si besoin) : " + lecture.ignorees.join(" / ");
+      liste.appendChild(h);
+    }
+  }
+
+  async function medOrdoImprimer() {
+    const choisies = medOrdoCartes.filter((c) => c.coche.checked && c.champ.value.trim());
+    if (!choisies.length) return;
+    const jobs = choisies.map((c) => ({ canvas: medOrdoCanvas(c), copies: clampInt(c.copies.value, 1, 30, 1) }));
+    const total = jobs.reduce((s, j) => s + j.copies, 0);
+    await printSequence(medEls.statut, jobs, `✓ ${jobs.length} médicament(s), ${total} étiquette(s) imprimée(s).`);
+    if (medEls.statut.classList.contains("err")) return; // échec : tout reste prêt, un appui pour réessayer
+    const usage = medUsage();
+    for (const c of choisies) {
+      const u = usage[c.item.ligne[0]] || (usage[c.item.ligne[0]] = {});
+      u._ = (u._ || 0) + 1;
+      const cle = c.item.variante[0] + "|" + c.item.variante[1];
+      u[cle] = (u[cle] || 0) + 1;
+    }
+    try { localStorage.setItem(MED_USAGE_KEY, JSON.stringify(usage)); } catch (e) { /* ignore */ }
+  }
+
+  $("medOrdoBtn").addEventListener("click", () => medOrdoOuvrir(true));
+  $("medOrdoRetour").addEventListener("click", () => medOrdoOuvrir(false));
+  $("medOrdoAnalyser").addEventListener("click", medOrdoAnalyser);
 // MEDIC:fin
   // Au chargement : tentative de reconnexion silencieuse à l'imprimante déjà appairée.
   tryAutoConnect().then((ok) => {
