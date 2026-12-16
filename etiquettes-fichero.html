@@ -487,6 +487,46 @@
     background: #fff; color: #334155; font-size: 16px; font-weight: 700; }
   .prelev-boutons button.actif { background: #334155; color: #fff; }
 /* PRELEV:fin */
+/* MEDIC:debut */
+  :root { --accent-medic: #4f46e5; --tint-medic: #eef0ff; --accent-medic-dark: #4338ca; }
+  .tile.tile-medic { background: linear-gradient(135deg, var(--accent-medic), var(--accent-medic-dark)); grid-column: 1 / -1; min-height: 58px; }
+  .card-medic .card-header { background: var(--accent-medic); }
+  .card-medic .card-body { background: var(--tint-medic); }
+  button.btn-medic { background: var(--accent-medic); }
+  button.btn-medic:active { background: var(--accent-medic-dark); }
+  .med-invite { font-size: 14px; color: var(--text-muted, #6b7280); margin: 0 0 8px; }
+  input.med-champ { width: 100%; box-sizing: border-box; padding: 14px 14px; font-size: 22px; border: 2px solid var(--accent-medic);
+    border-radius: 12px; background: #fff; -webkit-appearance: none; appearance: none; }
+  input.med-champ:focus { outline: none; border-color: var(--accent-medic-dark); box-shadow: 0 0 0 3px rgba(79,70,229,.18); }
+  #medZone { margin-top: 10px; }
+  button.med-ligne { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; width: 100%; margin: 0 0 8px; padding: 13px 14px;
+    text-align: left; background: #fff; color: var(--text-dark); border: 1px solid #d9dee7; border-radius: 12px; min-width: 0; }
+  button.med-ligne:active, button.med-dose:active { background: var(--tint-medic); border-color: var(--accent-medic); }
+  .med-nom { font-size: 18px; font-weight: 800; }
+  .med-detail { font-size: 13px; font-weight: 500; color: #6b7280; }
+  .med-tete { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; margin: 0 0 10px; }
+  .med-titre { font-size: 20px; font-weight: 800; color: var(--accent-medic-dark); }
+  button.med-retour { flex: 0 0 auto; min-width: 0; margin-left: auto; padding: 8px 12px; font-size: 14px; }
+  .med-formes { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+  button.med-forme { flex: 0 0 auto; min-width: 0; margin: 0; padding: 9px 13px; font-size: 14px; font-weight: 700; background: #fff;
+    color: var(--accent-medic); border: 1px solid var(--accent-medic); border-radius: 999px; }
+  button.med-forme.on { background: var(--accent-medic); color: #fff; }
+  .med-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  button.med-dose { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; margin: 0;
+    padding: 12px 8px; background: #fff; color: var(--text-dark); border: 1px solid #d9dee7; border-radius: 12px; text-align: center; }
+  .med-dose-val { font-size: 19px; font-weight: 800; }
+  .med-dose-forme { font-size: 12px; font-weight: 500; color: #6b7280; line-height: 1.2; }
+  .med-etiq { display: block; font-size: 13px; color: #6b7280; margin: 12px 0 4px; }
+  input.med-texte { font-weight: 800; font-size: 18px; width: 100%; box-sizing: border-box; }
+  .med-puces { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  button.med-puce { flex: 1 1 auto; min-width: 0; margin: 0; padding: 11px 14px; font-size: 16px; font-weight: 700; background: #fff;
+    color: var(--accent-medic); border: 2px solid var(--accent-medic); border-radius: 12px; }
+  button.med-puce.on { background: var(--accent-medic); color: #fff; }
+  .med-bas { display: flex; align-items: center; gap: 8px; margin: 12px 0 10px; }
+  button.med-imprimer { flex: 1 1 auto; padding: 16px 14px; font-size: 18px; border-radius: 12px; }
+  .med-fois { font-size: 18px; color: #6b7280; }
+  .med-bas input[type="number"] { width: 70px; flex: 0 0 auto; text-align: center; font-size: 18px; }
+/* MEDIC:fin */
   .liste-patients {
     display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 8px;
     background: #fff; border: 1px solid rgba(15,23,42,0.06); border-radius: 20px;
@@ -538,6 +578,7 @@
     <button class="tile tile-pharma" type="button" data-module="pharma"><span class="tile-ico">💊</span>Pharmacies et ordonnances</button>
     <button class="tile tile-vaccin" type="button" data-module="vaccin"><span class="tile-ico">💉</span>Vaccins</button>
     <button class="tile tile-nomseul" type="button" data-module="nomseul"><span class="tile-ico">🗓️</span>Pilulier</button>
+    <button class="tile tile-medic" type="button" data-module="medic"><span class="tile-ico">💊</span>Médicaments (étiquette nom et dosage)</button>
     <button class="tile tile-libre" type="button" data-module="libre"><span class="tile-ico">✏️</span>Texte libre</button>
   </div>
 
@@ -1345,6 +1386,20 @@
 
 </div>
 
+<!-- MEDIC:debut -->
+<div class="module-view" id="module-medic" hidden>
+<div class="card card-medic">
+  <div class="card-header">Étiquette médicament</div>
+  <div class="card-body">
+    <div class="med-invite" id="medInvite"></div>
+    <input type="search" id="medRecherche" class="med-champ" placeholder="Doli, Kardégic, paracétamol…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Rechercher un médicament">
+    <div id="medZone"></div>
+    <div id="statusMed" class="status"></div>
+    <div class="hint" id="medSource"></div>
+  </div>
+</div>
+</div>
+<!-- MEDIC:fin -->
 <!-- ============================= Étiquette texte libre ============================= -->
 <div class="module-view" id="module-libre" hidden>
 <div class="card card-libre">
@@ -2598,6 +2653,7 @@ function patientLabel(p) {
     prep: $("module-prep"),
     impordo: $("module-impordo"),
     serie: $("module-serie"),
+    medic: $("module-medic"),
     pharma: $("module-pharma"),
     vaccin: $("module-vaccin"),
     nomseul: $("module-nomseul"),
@@ -5879,7 +5935,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "d26652fe3f";
+  const VERSION_PAGE = "821c9bb674";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
@@ -5919,6 +5975,417 @@ const SERIE = (function () {
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") verifier(false); });
   })();
 // MAJ:fin
+// MEDIC:debut
+  // Recherche des médicaments : même règles, mot pour mot, que medicaments.py (vérifié par test_medic.py).
+  function MedicLecture() {
+    // Texte de comparaison : minuscules, sans accent, ponctuation remplacée par des espaces.
+    function cle(texte) {
+      const t = String(texte).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+      return t.replace(/[^a-z0-9]+/g, " ").split(" ").filter(Boolean).join(" ");
+    }
+
+    // Une ligne = [nom, molécule, [[dosage, forme, fréquence], ...]].
+    function preparer(lignes) {
+      return lignes.map((ligne) => ({ nom: cle(ligne[0]), tout: cle(ligne[0] + " " + ligne[1]), ligne }));
+    }
+
+    // Chaque mot tapé doit être le début d'un mot du nom ou de la molécule. Classement : nom commençant par la
+    // recherche, puis nom contenant le début de mot, puis molécule seule ; à égalité, les médicaments déjà
+    // choisis (usage = { nom: nombre de fois }) passent devant.
+    function rechercher(prepare, texte, limite = 30, usage = {}) {
+      const mots = cle(texte).split(" ").filter(Boolean);
+      if (!mots.length) return [];
+      const complet = mots.join(" ");
+      const trouves = [];
+      prepare.forEach((p, rang) => {
+        const motsTout = p.tout.split(" ");
+        if (!mots.every((m) => motsTout.some((w) => w.startsWith(m)))) return;
+        const motsNom = p.nom.split(" ");
+        let classe;
+        if (p.nom.startsWith(complet)) classe = 0;
+        else if (mots.every((m) => motsNom.some((w) => w.startsWith(m)))) classe = 1;
+        else classe = 2;
+        trouves.push({ classe, rang, ligne: p.ligne });
+      });
+      trouves.sort((a, b) => (a.classe - b.classe)
+        || ((usage[b.ligne[0]] || 0) - (usage[a.ligne[0]] || 0)) || (a.rang - b.rang));
+      return trouves.slice(0, limite).map((t) => t.ligne);
+    }
+
+    // Formes galéniques, dans l'ordre de présentation : la voie orale (comprimé / gélule) d'abord.
+    const CATEGORIES = [["C", "Comprimé / gélule"], ["B", "Buvable"], ["S", "Suppo / ovule"], ["I", "Injectable"],
+      ["A", "Autre (peau, yeux, nez…)"]];
+
+    function categoriesPresentes(ligne) {
+      const presentes = new Set(ligne[2].map((v) => v[3]));
+      return CATEGORIES.map((c) => c[0]).filter((c) => presentes.has(c));
+    }
+
+    // La catégorie déjà choisie le plus souvent pour ce médicament, sinon la voie orale d'abord.
+    function categorieParDefaut(ligne, deja = {}) {
+      let meilleur = ligne[2][0];
+      let max = 0;
+      for (const v of ligne[2]) {
+        const n = deja[v[0] + "|" + v[1]] || 0;
+        if (n > max) { max = n; meilleur = v; }
+      }
+      return max > 0 ? meilleur[3] : categoriesPresentes(ligne)[0];
+    }
+
+    // Dosages (de la forme choisie) déjà choisis (le plus souvent d'abord), puis le classement de la liste.
+    function ordonnerVariantes(ligne, deja = {}, cat = null) {
+      return ligne[2].filter((v) => !cat || v[3] === cat).map((v, i) => ({ v, i }))
+        .sort((a, b) => ((deja[b.v[0] + "|" + b.v[1]] || 0) - (deja[a.v[0] + "|" + a.v[1]] || 0)) || (a.i - b.i))
+        .map((x) => x.v);
+    }
+
+    function etiquetteTexte(nom, dosage) {
+      return (nom + " " + dosage).trim();
+    }
+
+    return { cle, preparer, rechercher, CATEGORIES, categoriesPresentes, categorieParDefaut, ordonnerVariantes, etiquetteTexte };
+  }
+  // ===================== Étiquette médicament =====================
+  // Trois gestes : taper les premières lettres -> toucher le médicament -> toucher le dosage (les plus courants
+  // d'abord, puis ceux déjà choisis) ; la posologie se coche si l'on veut, puis Imprimer. Même déroulé que sur le Mac.
+  const MED = MedicLecture();
+  const MED_LISTE_KEY = "fichero_medicaments_v1";
+  const MED_USAGE_KEY = "fichero_medic_usage_v1";
+  const MED_POSOLOGIES = [["matin", "MATIN"], ["midi", "MIDI"], ["soir", "SOIR"], ["coucher", "COUCHER"], ["besoin", "SI BESOIN"]];
+  const MED_TAILLE_UNE_LIGNE = 38; // en dessous, le nom passe sur deux lignes pour rester gros
+  const MED_MAX_RESULTATS = 8;
+  const MED_MAX_DOSAGES = 18;
+  const MED_NOMBRE_UNITE = /(\d) (?=(?:mg|g|ml|mL|µg|microgrammes?|UI|U\.I\.|%|mmol|MBq|ppm|mEq|l)(?![A-Za-z0-9_µÀ-ſ]))/g;
+
+  const medEls = {
+    recherche: $("medRecherche"), zone: $("medZone"), invite: $("medInvite"), statut: $("statusMed"), source: $("medSource"),
+  };
+  let medPrepare = null;
+  let medDate = "";
+  let medNbLignes = 0;
+  let medEtat = "recherche";
+  let medResultats = [];
+  let medMedicament = null;
+  let medVariantes = [];
+  let medVariante = null;
+  let medCochees = new Set();
+  let medTous = false;
+  let medCat = "C";
+
+  function medTextePosologie(cochees) {
+    return MED_POSOLOGIES.filter(([k]) => cochees.has(k)).map(([, libelle]) => libelle).join(" - ");
+  }
+
+  // « (paracétamol) » en dessous du nom ; rien si le nom est déjà la molécule. Si plusieurs molécules et que la ligne
+  // devient illisible, on garde la première : « (amlodipine + 1 autre) ».
+  function medMoleculeLigne(ctx, molecule, nom, largeur, hautMax) {
+    molecule = molecule.split(/\s+/).filter(Boolean).join(" ");
+    if (!molecule || MED.cle(nom).includes(MED.cle(molecule))) return null;
+    let texte = `(${molecule.toLowerCase()})`;
+    let fit = fitLines(ctx, texte, largeur, hautMax, false, 60, false);
+    const parts = molecule.split(",").map((m) => m.trim()).filter(Boolean);
+    if (fit.size < 14 && parts.length > 1) {
+      const reste = parts.length - 1;
+      texte = `(${parts[0].toLowerCase()} + ${reste} autre${reste > 1 ? "s" : ""})`;
+      fit = fitLines(ctx, texte, largeur, hautMax, false, 60, false);
+    }
+    return fit;
+  }
+
+  // « DOLIPRANE 1000 mg » en gras, sur toute la longueur de l'étiquette (la plus grande taille qui tient, sur une
+  // ou deux lignes) ; dessous la molécule entre parenthèses puis la posologie cochée, en caractères normaux
+  // (pour ne pas surcharger).
+  function composeMedicamentCanvas(nom, posologie, molecule) {
+    nom = nom.split(/\s+/).filter(Boolean).join(" ").replace(MED_NOMBRE_UNITE, "$1\u00a0"); // « 1000 mg » ne se coupe pas
+    const landscape = document.createElement("canvas");
+    landscape.width = MAX_ROWS;
+    landscape.height = PRINTHEAD_PX;
+    const ctx = landscape.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, MAX_ROWS, PRINTHEAD_PX);
+    ctx.fillStyle = "#000";
+    ctx.textBaseline = "alphabetic";
+    const haut = PRINTHEAD_PX - 2 * MARGIN_PX;
+    const largeur = TEXT_W - 6;
+    const ecart = 5;
+    const mol = medMoleculeLigne(ctx, molecule || "", nom, largeur, posologie ? 22 : 28);
+    const fp = posologie ? fitLines(ctx, posologie, largeur, mol ? 24 : 30, false, 60, false) : null;
+    const petits = [mol, fp].filter(Boolean);
+    const reserve = petits.reduce((somme, f) => somme + f.h + ecart, 0);
+    const place = haut - reserve;
+    // Une seule ligne sur toute la longueur tant que le texte reste bien lisible ; sinon deux lignes (plus grand).
+    let fit = fitLines(ctx, nom, largeur, place, true, 80, false);
+    if (fit.size < MED_TAILLE_UNE_LIGNE) {
+      const fit2 = fitLines(ctx, nom, largeur, place, true, 80, true);
+      if (fit2.size > fit.size) fit = fit2;
+    }
+    const total = fit.h + reserve;
+    const gauche = TEXT_X0 + 3;
+    function dessiner(f, y0, gras) {
+      ctx.font = f.font;
+      for (const dx of gras ? [0, 1] : [0]) { // faux-gras, comme les autres étiquettes
+        let y = y0;
+        f.lines.forEach((ln, k) => {
+          const ink = f.inks[k];
+          ctx.fillText(ln, Math.round(gauche + dx + (largeur - ink.width) / 2), Math.round(y + ink.ascent));
+          y += ink.ascent + ink.descent + 2;
+        });
+      }
+    }
+    let y = Math.max(MARGIN_PX, Math.floor((PRINTHEAD_PX - total) / 2));
+    dessiner(fit, y, true);
+    y += fit.h + ecart;
+    for (const f of petits) { // molécule, posologie : pas en gras
+      dessiner(f, y, false);
+      y += f.h + ecart;
+    }
+    return landscape;
+  }
+
+  // ---- la liste des médicaments (fichier medicaments.json publié à côté de la page) ----
+  function medInstaller(donnees) {
+    medPrepare = MED.preparer(donnees.lignes);
+    medDate = donnees.date || "";
+    medNbLignes = donnees.lignes.length;
+    medEls.source.textContent = `Liste ANSM du ${medDate} · ${medNbLignes} médicaments`;
+  }
+
+  async function medTelecharger() {
+    const rep = await fetch("medicaments.json", { cache: "no-cache" });
+    if (!rep.ok) throw new Error(`liste indisponible (${rep.status})`);
+    const donnees = await rep.json();
+    medInstaller(donnees);
+    try { localStorage.setItem(MED_LISTE_KEY, JSON.stringify(donnees)); } catch (e) { /* trop gros : on la retéléchargera */ }
+  }
+
+  let medMajFaite = false;
+  async function medChargerListe() {
+    if (medPrepare) return true;
+    try {
+      const memo = JSON.parse(localStorage.getItem(MED_LISTE_KEY));
+      if (memo && Array.isArray(memo.lignes)) {
+        medInstaller(memo);
+        if (!medMajFaite) { medMajFaite = true; medTelecharger().catch(() => {}); } // remise à jour discrète
+        return true;
+      }
+    } catch (e) { /* ignore */ }
+    try {
+      medEls.zone.innerHTML = '<div class="hint">Chargement de la liste des médicaments…</div>';
+      await medTelecharger();
+      medMajFaite = true;
+      return true;
+    } catch (e) {
+      medEls.zone.innerHTML = '<div class="hint">La liste des médicaments n\'a pas pu être chargée (connexion nécessaire la première fois).</div>';
+      return false;
+    }
+  }
+
+  // ---- mémoire des choix : ce médicament et ce dosage remontent en premier la prochaine fois ----
+  function medUsage() {
+    try {
+      const u = JSON.parse(localStorage.getItem(MED_USAGE_KEY));
+      if (u && typeof u === "object") return u;
+    } catch (e) { /* ignore */ }
+    return {};
+  }
+
+  function medRetenir() {
+    const usage = medUsage();
+    const u = usage[medMedicament[0]] || (usage[medMedicament[0]] = {});
+    u._ = (u._ || 0) + 1;
+    const cle = medVariante[0] + "|" + medVariante[1];
+    u[cle] = (u[cle] || 0) + 1;
+    try { localStorage.setItem(MED_USAGE_KEY, JSON.stringify(usage)); } catch (e) { /* ignore */ }
+  }
+
+  function medBouton(classe, parent) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = classe;
+    parent.appendChild(b);
+    return b;
+  }
+
+  function medTexte(parent, classe, texte) {
+    const s = document.createElement("span");
+    s.className = classe;
+    s.textContent = texte;
+    parent.appendChild(s);
+    return s;
+  }
+
+  // ---- étape 1 : le médicament ----
+  function medAfficherRecherche() {
+    medEtat = "recherche";
+    medEls.invite.textContent = "Tapez les premières lettres du médicament (marque ou molécule)";
+    medRafraichirResultats();
+  }
+
+  function medRafraichirResultats() {
+    medEls.zone.innerHTML = "";
+    const texte = medEls.recherche.value;
+    if (!medPrepare || !texte.trim()) { medResultats = []; return; }
+    const usage = {};
+    for (const [nom, u] of Object.entries(medUsage())) usage[nom] = u._ || 0;
+    medResultats = MED.rechercher(medPrepare, texte, MED_MAX_RESULTATS + 1, usage);
+    if (!medResultats.length) {
+      medEls.zone.innerHTML = '<div class="hint">Aucun médicament trouvé : vérifiez l\'orthographe ou tapez moins de lettres.</div>';
+      return;
+    }
+    for (const ligne of medResultats.slice(0, MED_MAX_RESULTATS)) {
+      const b = medBouton("med-ligne", medEls.zone);
+      medTexte(b, "med-nom", ligne[0]);
+      const n = ligne[2].length;
+      medTexte(b, "med-detail", (ligne[1] ? ligne[1] + "  ·  " : "") + (n > 1 ? `${n} dosages` : "1 dosage"));
+      b.addEventListener("click", () => medChoisirMedicament(ligne));
+    }
+    if (medResultats.length > MED_MAX_RESULTATS) {
+      const h = document.createElement("div");
+      h.className = "hint";
+      h.textContent = "… d'autres propositions : continuez à taper pour préciser.";
+      medEls.zone.appendChild(h);
+    }
+  }
+
+  // ---- étape 2 : le dosage ----
+  function medChoisirMedicament(ligne, cat) {
+    medMedicament = ligne;
+    medEtat = "dosage";
+    const categories = MED.categoriesPresentes(ligne);
+    medCat = categories.includes(cat) ? cat : MED.categorieParDefaut(ligne, medUsage()[ligne[0]] || {});
+    medEls.invite.textContent = "Quelle forme, puis quel dosage ?  (les plus courants en premier)";
+    medEls.recherche.value = ligne[0];
+    medEls.zone.innerHTML = "";
+    const tete = document.createElement("div");
+    tete.className = "med-tete";
+    medTexte(tete, "med-titre", ligne[0]);
+    if (ligne[1]) medTexte(tete, "med-detail", ligne[1]);
+    const retour = medBouton("secondary med-retour", tete);
+    retour.textContent = "← Autre";
+    retour.addEventListener("click", medReinit);
+    medEls.zone.appendChild(tete);
+    medVariantes = MED.ordonnerVariantes(ligne, medUsage()[ligne[0]] || {}, medCat);
+    if (categories.length > 1) { // forme galénique d'abord : la voie orale est présélectionnée
+      const barre = document.createElement("div");
+      barre.className = "med-formes";
+      const libelles = Object.fromEntries(MED.CATEGORIES);
+      for (const code of categories) {
+        const p = medBouton("med-forme" + (code === medCat ? " on" : ""), barre);
+        p.textContent = libelles[code];
+        p.addEventListener("click", () => { medTous = false; medChoisirMedicament(ligne, code); });
+      }
+      medEls.zone.appendChild(barre);
+    }
+    const grille = document.createElement("div");
+    grille.className = "med-grille";
+    const visibles = medTous ? medVariantes : medVariantes.slice(0, MED_MAX_DOSAGES);
+    for (const v of visibles) {
+      const b = medBouton("med-dose", grille);
+      medTexte(b, "med-dose-val", v[0] || "(sans dosage)");
+      medTexte(b, "med-dose-forme", v[1]);
+      b.addEventListener("click", () => medChoisirDosage(v));
+    }
+    medEls.zone.appendChild(grille);
+    if (medVariantes.length > visibles.length) {
+      const plus = medBouton("secondary", medEls.zone);
+      plus.textContent = `Voir les ${medVariantes.length - visibles.length} autres dosages`;
+      plus.addEventListener("click", () => { medTous = true; medChoisirMedicament(medMedicament, medCat); });
+    }
+  }
+
+  // ---- étape 3 : l'étiquette ----
+  function medChoisirDosage(variante) {
+    medVariante = variante;
+    medEtat = "etiquette";
+    medCochees = new Set();
+    medEls.invite.textContent = "Posologie de l'ordonnance (facultatif), puis Imprimer";
+    medEls.zone.innerHTML = `
+      <label for="medTexte" class="med-etiq">Texte de l'étiquette</label>
+      <input type="text" id="medTexte" class="med-texte" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+      <div class="med-etiq">Posologie</div>
+      <div class="med-puces" id="medPuces"></div>
+      <div class="preview-wrap"><canvas id="medApercu" class="preview-canvas" width="400" height="96"></canvas></div>
+      <div class="med-bas">
+        <button id="medImprimer" class="btn-medic med-imprimer" type="button">🖨️ Imprimer l'étiquette</button>
+        <span class="med-fois">×</span><input type="number" id="medCopies" value="1" min="1" max="30" aria-label="Nombre d'étiquettes">
+      </div>
+      <button id="medAutreDosage" class="secondary" type="button">← Autre dosage</button>`;
+    const champ = $("medTexte");
+    champ.value = MED.etiquetteTexte(medMedicament[0], variante[0]);
+    champ.addEventListener("input", medApercu);
+    champ.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); medImprimer(); } });
+    const puces = $("medPuces");
+    for (const [cle, libelle] of MED_POSOLOGIES) {
+      const p = medBouton("med-puce", puces);
+      p.textContent = libelle === "SI BESOIN" ? "Si besoin" : libelle.charAt(0) + libelle.slice(1).toLowerCase();
+      p.setAttribute("aria-pressed", "false");
+      p.addEventListener("click", () => {
+        if (medCochees.has(cle)) medCochees.delete(cle); else medCochees.add(cle);
+        p.classList.toggle("on", medCochees.has(cle));
+        p.setAttribute("aria-pressed", medCochees.has(cle) ? "true" : "false");
+        medApercu();
+      });
+    }
+    $("medImprimer").addEventListener("click", medImprimer);
+    $("medAutreDosage").addEventListener("click", () => medChoisirMedicament(medMedicament, medCat));
+    medApercu();
+  }
+
+  function medCanvas() {
+    return composeMedicamentCanvas($("medTexte").value.trim(), medTextePosologie(medCochees),
+      medMedicament ? medMedicament[1] : "");
+  }
+
+  function medApercu() {
+    const cible = $("medApercu");
+    if (!cible) return;
+    if (!$("medTexte").value.trim()) { cible.getContext("2d").clearRect(0, 0, cible.width, cible.height); return; }
+    paintPreview(cible, medCanvas());
+  }
+
+  async function medImprimer() {
+    const champ = $("medTexte");
+    if (medEtat !== "etiquette" || !champ || !champ.value.trim()) return;
+    const texte = champ.value.trim();
+    const poso = medTextePosologie(medCochees);
+    const copies = clampInt($("medCopies").value, 1, 30, 1);
+    const canvas = medCanvas();
+    const resume = texte + (poso ? ` — ${poso}` : "");
+    await printSequence(medEls.statut, [{ canvas, copies }], `✓ ${resume} : ${copies} étiquette(s) imprimée(s).`);
+    if (medEls.statut.classList.contains("err")) return; // échec (imprimante éteinte…) : l'étiquette reste prête, un appui pour réessayer
+    medRetenir();
+    medReinit(true); // prêt pour le médicament suivant, le message de réussite reste affiché
+  }
+
+  function medEntree() {
+    if (medEtat === "recherche" && medResultats.length) medChoisirMedicament(medResultats[0]);
+    else if (medEtat === "dosage" && medVariantes.length) medChoisirDosage(medVariantes[0]);
+    else if (medEtat === "etiquette") medImprimer();
+  }
+
+  function medReinit(garderStatut) {
+    medMedicament = null;
+    medVariante = null;
+    medTous = false;
+    medCochees = new Set();
+    medEls.recherche.value = "";
+    if (garderStatut !== true) medEls.statut.textContent = "";
+    medAfficherRecherche();
+    medEls.recherche.focus();
+  }
+
+  medEls.recherche.addEventListener("input", () => {
+    if (medEtat !== "recherche") medAfficherRecherche(); else medRafraichirResultats();
+  });
+  medEls.recherche.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); medEntree(); }
+    if (e.key === "Escape") medReinit();
+  });
+  document.querySelector('.tile[data-module="medic"]').addEventListener("click", () => {
+    medReinit();
+    medChargerListe().then((ok) => { if (ok && medEtat === "recherche") medRafraichirResultats(); });
+  });
+// MEDIC:fin
   // Au chargement : tentative de reconnexion silencieuse à l'imprimante déjà appairée.
   tryAutoConnect().then((ok) => {
     if (ok) els.printerInfo.textContent = "Imprimante connectée automatiquement.";
