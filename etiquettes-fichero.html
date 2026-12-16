@@ -529,6 +529,9 @@
   .med-pastille.on button.med-puce { color: #fff; }
   input.med-precision { width: 100%; box-sizing: border-box; margin: 0 0 12px; font-size: 16px; }
   .med-carte input.med-precision { margin: 0 0 8px; font-size: 15px; }
+  .med-feuille textarea.med-precision { font-family: inherit; resize: vertical; }
+  .med-feuille-boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .med-feuille-boutons button { flex: 1 1 auto; margin: 0; padding: 12px 14px; font-size: 16px; border-radius: 12px; }
   .med-ordo-btn { margin-top: 14px; }
   .med-carte { background: #fff; border: 1px solid #d9dee7; border-radius: 14px; padding: 10px 12px; margin: 10px 0; }
   .med-carte-l1 { display: flex; align-items: center; gap: 8px; }
@@ -5964,7 +5967,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "bdfd0b5f6b";
+  const VERSION_PAGE = "75d6933762";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
@@ -6352,6 +6355,253 @@ const SERIE = (function () {
 
     return { lireMedicaments, lirePosologie, nombres };
   }
+// Feuille A4 « repère de préparation » des piluliers : une ligne par médicament, une colonne par moment (matin, midi,
+// soir, coucher) avec la quantité de chaque case. Écrit un PDF vectoriel (Helvetica standard, aucune bibliothèque).
+// Même logique, mot pour mot, que feuille_pilulier.py (Mac) ; telephone/test_feuille.py vérifie que les deux
+// programmes produisent exactement le même fichier.
+function FeuillePilulier() {
+  const LARGEUR_REG = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, 634, 744, 556, 222, 556, 333, 1000, 556, 556, 333, 1000, 667, 333, 1000, 556, 611, 556, 556, 222, 222, 333, 333, 350, 556, 1000, 333, 1000, 500, 333, 944, 556, 500, 667, 278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 549, 333, 333, 333, 576, 537, 278, 333, 333, 365, 556, 750, 750, 750, 611, 667, 667, 667, 667, 667, 667, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556, 556, 556, 556, 556, 556, 549, 611, 556, 556, 556, 556, 500, 556, 500];
+  const LARGEUR_GRAS = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584, 722, 744, 556, 278, 556, 500, 1000, 556, 556, 333, 1000, 667, 333, 1000, 556, 611, 556, 556, 278, 278, 500, 500, 350, 556, 1000, 333, 1000, 556, 333, 944, 556, 500, 667, 278, 333, 556, 556, 556, 556, 280, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 549, 333, 333, 333, 576, 556, 278, 333, 333, 365, 556, 750, 750, 750, 611, 722, 722, 722, 722, 722, 722, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 556, 556, 556, 556, 556, 278, 278, 278, 278, 611, 611, 611, 611, 611, 611, 611, 549, 611, 611, 611, 611, 611, 556, 611, 556];
+  const MOMENTS = [["matin", "MATIN", [200, 120, 15]], ["midi", "MIDI", [26, 133, 118]],
+                   ["soir", "SOIR", [74, 106, 181]], ["coucher", "COUCHER", [132, 87, 166]]];
+  const SOMBRE = [27, 45, 67];
+  const GRIS = [107, 122, 140];
+  const GRIS_CLAIR = [192, 198, 208];
+  const BANDE = [240, 243, 247];
+  const VIOLET = [132, 87, 166];
+  const LARGEUR_PAGE = 842, HAUTEUR_PAGE = 595, MARGE = 34;
+  const LARGEUR_COLONNE = 108, ECART = 6, HAUT_ENTETE = 34;
+  const FRACTIONS = { "0,25": "¼", "0,5": "½", "0,75": "¾" };
+  // caractères cp1252 qui ne sont pas à la même place qu'en Unicode
+  const CP1252 = { "€": 0x80, "‚": 0x82, "ƒ": 0x83, "„": 0x84, "…": 0x85, "†": 0x86, "‡": 0x87, "ˆ": 0x88, "‰": 0x89, "Š": 0x8a,
+    "‹": 0x8b, "Œ": 0x8c, "Ž": 0x8e, "‘": 0x91, "’": 0x92, "“": 0x93, "”": 0x94, "•": 0x95, "–": 0x96, "—": 0x97, "˜": 0x98,
+    "™": 0x99, "š": 0x9a, "›": 0x9b, "œ": 0x9c, "ž": 0x9e, "Ÿ": 0x9f };
+
+  function cp1252(c) {
+    const code = c.codePointAt(0);
+    if (code < 32) return " ";
+    if (code < 0x80 || (code >= 0xa0 && code < 0x100)) return String.fromCharCode(code);
+    if (Object.prototype.hasOwnProperty.call(CP1252, c)) return String.fromCharCode(CP1252[c]);
+    return "?";
+  }
+
+  // Texte -> chaîne dont chaque caractère est un octet cp1252 (ce que Helvetica/WinAnsi attend).
+  function winAnsi(texte) { return Array.from(texte).map(cp1252).join(""); }
+
+  function largeur(texte, taille, gras) {
+    const table = gras ? LARGEUR_GRAS : LARGEUR_REG;
+    let total = 0;
+    for (const c of winAnsi(texte)) {
+      const code = c.charCodeAt(0);
+      total += code >= 32 && code <= 255 ? table[code - 32] : 556;
+    }
+    return total * taille / 1000;
+  }
+
+  // Nombre à 2 décimales au plus, arrondi comme en Python.
+  function n(v) {
+    let centiemes = v >= 0 ? Math.floor(v * 100 + 0.5) : -Math.floor(-v * 100 + 0.5);
+    const signe = centiemes < 0 ? "-" : "";
+    centiemes = Math.abs(centiemes);
+    const dec = String(centiemes % 100).padStart(2, "0");
+    let s = signe + Math.floor(centiemes / 100) + "." + dec;
+    s = s.replace(/0+$/, "").replace(/\.$/, "");
+    return s === "-0" || s === "" ? "0" : s;
+  }
+
+  const couleur = (c) => c.map((x) => n(x / 255)).join(" ");
+  const melange = (c, part = 0.82) => c.map((x) => Math.floor(x * (1 - part) + 255 * part + 0.5));
+
+  // « 1 » -> « 1 », « 0,5 » -> « ½ », « 1,5 » -> « 1½ »
+  function afficheQuantite(q) {
+    const i = q.indexOf(",");
+    if (i < 0) return q;
+    const entier = q.slice(0, i), dec = q.slice(i + 1);
+    const frac = FRACTIONS["0," + dec];
+    if (frac === undefined) return q;
+    return entier === "0" || entier === "" ? frac : entier + frac;
+  }
+
+  const echapper = (chaine) => chaine.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+
+  class Page {
+    constructor() { this.ops = []; }
+    rect(x, y, w, h, coul, rayon = 0) {
+      this.ops.push(couleur(coul) + " rg");
+      if (rayon <= 0) { this.ops.push(`${n(x)} ${n(y)} ${n(w)} ${n(h)} re f`); return; }
+      const r = Math.min(rayon, w / 2, h / 2), c = r * 0.5523;
+      this.ops.push(`${n(x + r)} ${n(y)} m ${n(x + w - r)} ${n(y)} l ` +
+        `${n(x + w - r + c)} ${n(y)} ${n(x + w)} ${n(y + r - c)} ${n(x + w)} ${n(y + r)} c ` +
+        `${n(x + w)} ${n(y + h - r)} l ` +
+        `${n(x + w)} ${n(y + h - r + c)} ${n(x + w - r + c)} ${n(y + h)} ${n(x + w - r)} ${n(y + h)} c ` +
+        `${n(x + r)} ${n(y + h)} l ` +
+        `${n(x + r - c)} ${n(y + h)} ${n(x)} ${n(y + h - r + c)} ${n(x)} ${n(y + h - r)} c ` +
+        `${n(x)} ${n(y + r)} l ` +
+        `${n(x)} ${n(y + r - c)} ${n(x + r - c)} ${n(y)} ${n(x + r)} ${n(y)} c f`);
+    }
+    texte(x, y, texte, taille, coul, gras = false, align = "g") {
+      if (!texte) return;
+      const w = largeur(texte, taille, gras);
+      if (align === "c") x -= w / 2; else if (align === "d") x -= w;
+      this.ops.push(`${couleur(coul)} rg BT /${gras ? "F2" : "F1"} ${n(taille)} Tf ${n(x)} ${n(y)} Td (${echapper(winAnsi(texte))}) Tj ET`);
+    }
+  }
+
+  function ajuster(texte, taille, maxi, gras, mini = 7) {
+    while (taille > mini && largeur(texte, taille, gras) > maxi) taille -= 0.5;
+    return taille;
+  }
+
+  // Retour à la ligne aux espaces (les retours à la ligne tapés sont conservés).
+  function decouper(texte, taille, maxi, gras) {
+    const lignes = [];
+    for (const para of texte.split("\n")) {
+      let courante = "";
+      for (const mot of para.split(/\s+/).filter(Boolean)) {
+        const essai = (courante + " " + mot).trim();
+        if (courante && largeur(essai, taille, gras) > maxi) { lignes.push(courante); courante = mot; } else courante = essai;
+      }
+      lignes.push(courante);
+    }
+    while (lignes.length && !lignes[lignes.length - 1]) lignes.pop();
+    return lignes;
+  }
+
+  function disposer(d, hauteurLigne) {
+    const pages = [];
+    const lignes = d.lignes || [], hors = d.hors || [];
+    const remarque = (d.remarque || "").trim();
+    const largeurTable = LARGEUR_PAGE - 2 * MARGE;
+    const largeurNom = largeurTable - 4 * (LARGEUR_COLONNE + ECART);
+    const xCols = [0, 1, 2, 3].map((i) => MARGE + largeurNom + ECART + i * (LARGEUR_COLONNE + ECART));
+    const bas = MARGE + 12;
+
+    function nouvelle(premiere) {
+      const p = new Page();
+      pages.push(p);
+      let haut;
+      if (premiere) {
+        p.texte(MARGE, HAUTEUR_PAGE - MARGE - 24, d.patient || "", 26, SOMBRE, true);
+        p.texte(MARGE, HAUTEUR_PAGE - MARGE - 44, d.sous_titre || "", 12, SOMBRE);
+        (d.infos || []).slice(0, 3).forEach((ligne, i) => p.texte(LARGEUR_PAGE - MARGE, HAUTEUR_PAGE - MARGE - 14 - i * 16, ligne, 10, SOMBRE, false, "d"));
+        haut = HAUTEUR_PAGE - MARGE - 66;
+      } else {
+        p.texte(MARGE, HAUTEUR_PAGE - MARGE - 12, (d.patient || "") + " (suite)", 14, SOMBRE, true);
+        haut = HAUTEUR_PAGE - MARGE - 26;
+      }
+      p.texte(MARGE + 14, haut - 21, "NOM SUR LA BOÎTE / MOLÉCULE", 10, SOMBRE, true);
+      MOMENTS.forEach(([, libelle, coul], i) => {
+        const x = xCols[i];
+        p.rect(x, haut - HAUT_ENTETE, LARGEUR_COLONNE, HAUT_ENTETE, coul, 7);
+        p.texte(x + LARGEUR_COLONNE / 2, haut - 22, libelle, 14, [255, 255, 255], true, "c");
+      });
+      return [p, haut - HAUT_ENTETE - 6];
+    }
+
+    let [page, y] = nouvelle(true);
+    lignes.forEach((ligne, i) => {
+      if (y - hauteurLigne < bas) [page, y] = nouvelle(false);
+      if (i % 2 === 0) page.rect(MARGE, y - hauteurLigne, largeurTable, hauteurLigne, BANDE);
+      const taille = ajuster(ligne.nom, 12.5, largeurNom - 22, true);
+      page.texte(MARGE + 14, y - hauteurLigne / 2 - 1, ligne.nom, taille, SOMBRE, true);
+      const detail = ajuster(ligne.detail || "", 9, largeurNom - 22, false);
+      page.texte(MARGE + 14, y - hauteurLigne / 2 - 13, ligne.detail || "", detail, GRIS);
+      MOMENTS.forEach(([cle, , coul], k) => {
+        const x = xCols[k];
+        const q = (ligne.prises || {})[cle];
+        if (q) {
+          page.rect(x + 10, y - hauteurLigne + 5, LARGEUR_COLONNE - 20, hauteurLigne - 10, melange(coul), 6);
+          page.texte(x + LARGEUR_COLONNE / 2, y - hauteurLigne / 2 - 7, afficheQuantite(q), 20, coul, true, "c");
+        } else {
+          page.texte(x + LARGEUR_COLONNE / 2, y - hauteurLigne / 2 - 5, "-", 14, GRIS_CLAIR, true, "c");
+        }
+      });
+      y -= hauteurLigne;
+    });
+    y -= 14;
+    if (hors.length) {
+      if (y - (20 + 16 * hors.length) < bas) [page, y] = nouvelle(false);
+      page.texte(MARGE + 14, y - 8, "HORS PILULIER (si besoin, buvable, injectable…)", 10, SOMBRE, true);
+      y -= 24;
+      for (const h of hors) {
+        page.texte(MARGE + 14, y, h.nom, 11, SOMBRE, true);
+        page.texte(MARGE + 24 + largeur(h.nom, 11, true), y, h.texte || "", 10.5, SOMBRE);
+        y -= 16;
+      }
+      y -= 6;
+    }
+    if (remarque) {
+      const morceaux = decouper(remarque, 11, largeurTable - 28, true);
+      if (y - 15 * morceaux.length < bas) [page, y] = nouvelle(false);
+      for (const m of morceaux) { page.texte(MARGE + 14, y - 8, m, 11, VIOLET, true); y -= 15; }
+    }
+    pages.forEach((p, i) => {
+      p.texte(MARGE, MARGE - 6, d.edition || "", 8, GRIS);
+      if (pages.length > 1) p.texte(LARGEUR_PAGE - MARGE, MARGE - 6, `Page ${i + 1}/${pages.length}`, 8, GRIS, false, "d");
+    });
+    return pages;
+  }
+
+  // Le PDF (A4 paysage), en octets. La hauteur de ligne diminue (40 -> 28) pour tout tenir sur une seule page si possible.
+  function feuille(d) {
+    let pages = null;
+    let trouve = false;
+    for (const h of [40, 36, 32, 28]) {
+      pages = disposer(d, h);
+      if (pages.length === 1) { trouve = true; break; }
+    }
+    if (!trouve) pages = disposer(d, 34);
+    const objets = ["<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [" + pages.map((_, i) => `${5 + 2 * i} 0 R`).join(" ") + `] /Count ${pages.length} >>`,
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"];
+    pages.forEach((p, i) => {
+      const flux = p.ops.join("\n");
+      objets.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${LARGEUR_PAGE} ${HAUTEUR_PAGE}] ` +
+        `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + 2 * i} 0 R >>`);
+      objets.push(`<< /Length ${flux.length} >>\nstream\n${flux}\nendstream`);
+    });
+    let sortie = "%PDF-1.4\n%âãÏÓ\n";
+    const positions = [];
+    objets.forEach((contenu, k) => {
+      positions.push(sortie.length);
+      sortie += `${k + 1} 0 obj\n${contenu}\nendobj\n`;
+    });
+    const debutXref = sortie.length;
+    sortie += `xref\n0 ${objets.length + 1}\n0000000000 65535 f \n`;
+    sortie += positions.map((p) => String(p).padStart(10, "0") + " 00000 n \n").join("");
+    sortie += `trailer\n<< /Size ${objets.length + 1} /Root 1 0 R >>\nstartxref\n${debutXref}\n%%EOF\n`;
+    const octets = new Uint8Array(sortie.length);
+    for (let i = 0; i < sortie.length; i++) octets[i] = sortie.charCodeAt(i) & 255;
+    return octets;
+  }
+
+  // medicaments : [{nom, poso: {moment: quantité}, precision, detail, pilulier}] -> { lignes, hors }
+  // Au pilulier : ce qui se prend matin, midi, soir ou coucher en comprimé/gélule. Le reste (si besoin, buvable,
+  // injectable, patch…) va « hors pilulier » avec sa posologie en toutes lettres.
+  function repartir(medicaments) {
+    const lignes = [], hors = [];
+    for (const m of medicaments) {
+      const poso = m.poso || {};
+      const prises = {};
+      for (const c of Object.keys(poso)) if (c !== "besoin" && poso[c]) prises[c] = poso[c];
+      const precision = (m.precision || "").split(/\s+/).filter(Boolean).join(" ");
+      if (Object.keys(prises).length && m.pilulier !== false) {
+        const detail = [m.detail || "", "besoin" in poso ? "SI BESOIN" : "", precision].filter(Boolean).join(" • ");
+        lignes.push({ nom: m.nom, detail, prises });
+      } else {
+        const morceaux = [["matin", "MATIN"], ["midi", "MIDI"], ["soir", "SOIR"], ["coucher", "COUCHER"]]
+          .filter(([c]) => poso[c]).map(([c, lib]) => `${poso[c]} ${lib}`);
+        if ("besoin" in poso) morceaux.push("SI BESOIN");
+        const texte = morceaux.join(" - ");
+        hors.push({ nom: m.nom, texte: [texte, precision].filter(Boolean).join(" ") });
+      }
+    }
+    return { lignes, hors };
+  }
+
+  return { feuille, repartir, largeur, afficheQuantite };
+}
   // ===================== Étiquette médicament =====================
   // Trois gestes : taper les premières lettres -> toucher le médicament -> toucher le dosage (les plus courants
   // d'abord, puis ceux déjà choisis) ; la posologie se coche si l'on veut, puis Imprimer. Même déroulé que sur le Mac.
@@ -6741,6 +6991,8 @@ const SERIE = (function () {
 
   // ---- ordonnance -> étiquettes : les médicaments lus, avec dosage et posologie, imprimés d'un coup ----
   const MED_ORDO = MedicOrdo(MED);
+  const FEUILLE = FeuillePilulier();
+  let medOrdoLignes = [];
   let medOrdoCartes = [];
 
   function medOrdoOuvrir(ouvert) {
@@ -6853,6 +7105,7 @@ const SERIE = (function () {
   function medOrdoAnalyser() {
     if (!medPrepare) { medEls.statut.textContent = "La liste des médicaments n'est pas chargée."; return; }
     const lignes = $("medOrdoTexte").value.split(/\r?\n/).filter((l) => l.trim());
+    medOrdoLignes = lignes;
     const liste = $("medOrdoListe");
     liste.innerHTML = "";
     medOrdoCartes = [];
@@ -6882,6 +7135,7 @@ const SERIE = (function () {
       b.id = "medOrdoImprimer";
       b.addEventListener("click", medOrdoImprimer);
       medOrdoMajBouton();
+      medFeuilleSection(liste);
     }
     if (lecture.ignorees.length) {
       const h = document.createElement("div");
@@ -6889,6 +7143,114 @@ const SERIE = (function () {
       h.textContent = "Lignes non reconnues comme médicament (à chercher à la main si besoin) : " + lecture.ignorees.join(" / ");
       liste.appendChild(h);
     }
+  }
+
+
+  // ---- feuille A4 de répartition pour les piluliers (PDF) ----
+  function medFeuilleMedicaments() {
+    return medOrdoCartes.filter((c) => c.coche.checked && c.champ.value.trim()).map((c) => {
+      const { ligne, variante } = c.item;
+      const sec = MED.secondaire(ligne, variante);
+      const base = ligne[1] && sec ? sec.charAt(0).toUpperCase() + sec.slice(1) : (sec ? `(${sec})` : "");
+      return { nom: c.champ.value.split(/\s+/).filter(Boolean).join(" "), poso: Object.assign({}, c.cochees), precision: c.precision.value,
+        detail: [base, variante[1]].filter(Boolean).join(" • "), pilulier: variante[3] === "C" };
+    });
+  }
+
+  function medFeuillePdf(champs) {
+    const { lignes, hors } = FEUILLE.repartir(medFeuilleMedicaments());
+    return FEUILLE.feuille({ patient: champs.patient.value.trim().toUpperCase(),
+      sous_titre: "REPÈRE DE PRÉPARATION • Quantités pour 1 journée",
+      infos: champs.infos.value.split("\n").map((x) => x.trim()).filter(Boolean), lignes, hors, remarque: champs.remarque.value.trim(),
+      edition: "Établi le " + new Date().toLocaleDateString("fr-FR") + " • à vérifier avec l'ordonnance" });
+  }
+
+  function medFeuilleNom(champs) {
+    const nom = champs.patient.value.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "Patient";
+    const d = new Date();
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return `Pilulier - ${nom} - ${iso}.pdf`;
+  }
+
+  // mode : "partager" (feuille de partage : imprimer, enregistrer…), "ouvrir" (lecteur PDF du navigateur), "telecharger"
+  async function medFeuilleSortir(champs, mode) {
+    if (!medFeuilleMedicaments().length) { medEls.statut.textContent = "Cochez au moins un médicament pour la feuille."; return; }
+    const nom = medFeuilleNom(champs);
+    const blob = new Blob([medFeuillePdf(champs)], { type: "application/pdf" });
+    medEls.statut.classList.remove("err");
+    if (mode === "partager") {
+      try {
+        await navigator.share({ files: [new File([blob], nom, { type: "application/pdf" })], title: nom });
+        medEls.statut.textContent = "✓ Feuille de piluliers prête.";
+      } catch (e) {
+        if (e && e.name !== "AbortError") medEls.statut.textContent = "Partage impossible : essayez « Télécharger ».";
+      }
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    if (mode === "ouvrir") {
+      window.open(url, "_blank");
+      medEls.statut.textContent = "Feuille ouverte : imprimez-la depuis le lecteur PDF.";
+    } else {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = nom;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      medEls.statut.textContent = "✓ PDF téléchargé : " + nom;
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+  }
+
+  function medFeuilleSection(parent) {
+    const carte = document.createElement("div");
+    carte.className = "med-carte med-feuille";
+    const titre = document.createElement("div");
+    titre.className = "med-titre";
+    titre.textContent = "Feuille de piluliers (PDF A4)";
+    carte.appendChild(titre);
+    const aide = document.createElement("div");
+    aide.className = "hint";
+    aide.textContent = "Tableau matin / midi / soir / coucher avec les quantités ci-dessus (corrigez-les d'abord si besoin). Seuls les médicaments cochés y figurent.";
+    carte.appendChild(aide);
+    let patient = "", infos = "";
+    if (typeof ORDO !== "undefined") {
+      try {
+        const f = ORDO.extraireIdentite(medOrdoLignes);
+        patient = ((f.prenom || "") + " " + (f.nom || "")).trim().toUpperCase();
+        const d = ORDO.dateOrdonnance(medOrdoLignes), p = ORDO.prescripteur(medOrdoLignes);
+        infos = [d ? `Ordonnance du ${d}` : "", p].filter(Boolean).join(" • ");
+      } catch (e) { /* tout est modifiable ci-dessous */ }
+    }
+    const champ = (libelle, element, valeur) => {
+      const l = document.createElement("label");
+      l.className = "med-etiq";
+      l.textContent = libelle;
+      element.className = "med-precision";
+      element.value = valeur;
+      carte.append(l, element);
+      return element;
+    };
+    const champs = {
+      patient: champ("Patient", document.createElement("input"), patient),
+      infos: champ("En-tête (ordonnance, prescripteur…)", document.createElement("input"), infos),
+      remarque: champ("Remarques (imprimées en bas de la feuille)", document.createElement("textarea"), ""),
+    };
+    champs.remarque.rows = 3;
+    const boutons = document.createElement("div");
+    boutons.className = "med-feuille-boutons";
+    const peutPartager = !!(navigator.canShare && navigator.canShare({ files: [new File(["x"], "a.pdf", { type: "application/pdf" })] }));
+    const ajouter = (texte, classe, mode) => {
+      const b = medBouton(classe, boutons);
+      b.textContent = texte;
+      b.addEventListener("click", () => medFeuilleSortir(champs, mode));
+    };
+    if (peutPartager) ajouter("📤 Imprimer / partager", "btn-medic", "partager");
+    ajouter("👁 Ouvrir", peutPartager ? "secondary" : "btn-medic", "ouvrir");
+    ajouter("💾 Télécharger", "secondary", "telecharger");
+    carte.appendChild(boutons);
+    parent.appendChild(carte);
   }
 
   async function medOrdoImprimer() {
