@@ -1674,7 +1674,7 @@
   }
 
 function patientLabel(p) {
-    let label = `${p.nom || ""} ${p.prenom || ""}`.trim();
+    let label = `${(p.nom || "").trim().toUpperCase()} ${formatPrenom(p.prenom)}`.trim();
     if (p.ddn) label += ` (${p.ddn})`;
     return label;
   }
@@ -4896,12 +4896,16 @@ const OrdoLecture = (function (T) {
       && !/\bnee?\b|naissance|\bddn\b/.test(norm(l))).map(([d]) => d);
     return c.length ? fr(c.reduce((a, b) => (b > a ? b : a))) : "";
   }
-  function prescripteur(lignes) {
+  // « Dr NOM Prénom » d'après la première ligne à titre (Dr, Docteur, Pr…). `exclure` : noms de famille qui ne peuvent
+  // pas être ceux du prescripteur (celui du patient) ; le nom s'arrête avant une civilité.
+  function prescripteur(lignes, exclure) {
+    exclure = exclure || [];
     for (const ligne of lignes) {
       const m = rx("⟨(docteur|dr|professeur|pr)⟩\\.?\\s*(.+)", "iu").exec(ligne);
       if (!m) continue;
-      const nom = m[2].split(rx("\\s+[-–—|]\\s+|\\s{3,}|,|⟨RPPS⟩|⟨médecin⟩", "iu"))[0].replace(/^[ .:]+|[ .:]+$/g, "");
-      if (nom.length >= 2) return `${m[1].toLowerCase().startsWith("p") ? "Pr" : "Dr"} ${nom}`.slice(0, 34);
+      let nom = m[2].split(rx("\\s+[-–—|]\\s+|\\s{3,}|,|⟨RPPS⟩|⟨médecin⟩", "iu"))[0].replace(/^[ .:]+|[ .:]+$/g, "");
+      nom = nom.split(rx("\\s+(?:madame|mademoiselle|monsieur|mme|mlle|mr)(?![\\p{L}\\p{N}_])", "iu"))[0].replace(/^[ .:]+|[ .:]+$/g, "");
+      if (nom.length >= 2 && !exclure.some((x) => x && contient(cle(nom), x))) return `${m[1].toLowerCase().startsWith("p") ? "Pr" : "Dr"} ${nom}`.slice(0, 34);
     }
     return "";
   }
@@ -4972,8 +4976,16 @@ const OrdoLecture = (function (T) {
       commune: "", telephone: "", email: "", nir: "" };
     let ligneNom = null;
     for (let i = 0; i < lignes.length; i++) {
-      const ligne = lignes[i];
-      if (MEDECIN.test(ligne)) continue;
+      let ligne = lignes[i];
+      const med = MEDECIN.exec(ligne);
+      if (med) {
+        // « Docteur X    Madame Y » sur une même ligne : le patient commence à la civilité
+        const apres = ligne.slice(med.index + med[0].length);
+        const civ = rx(`⟨${CIV}⟩`, "iu").exec(apres);
+        if (!civ) continue;
+        ligne = apres.slice(civ.index);
+        if (MEDECIN.test(ligne)) continue;
+      }
       const m = rx(`⟨${CIV}⟩\\s*(.+)`, "iu").exec(ligne)
         || /^\s*(?:nom\s+(?:et\s+)?pr[ée]nom|patiente?)\s*:\s*(.+)/iu.exec(ligne);
       const seule = new RegExp(`^\\s*${CIV}\\s*$`, "iu").test(ligne);
@@ -5001,9 +5013,8 @@ const OrdoLecture = (function (T) {
         if (d && d <= aujourdHui()) f.ddn = fr(d);
       }
     }
-    if (f.prenom === f.prenom.toUpperCase()) {
-      f.prenom = f.prenom.split(/\s+/).filter(Boolean).map((w) => w.split("-").map(capitaliser).join("-")).join(" ");
-    }
+    f.nom = f.nom.toUpperCase();   // NOM en majuscules, Prénom en minuscules (initiale en majuscule)
+    f.prenom = f.prenom.split(/\s+/).filter(Boolean).map((w) => w.split("-").map(capitaliser).join("-")).join(" ");
     f.nir = lireNir(lignes);
     if (f.civilite) f.sexe = f.civilite === "M" ? "H" : "F";
     else if (f.nir) { f.sexe = f.nir[0] === "1" ? "H" : "F"; f.civilite = f.sexe === "H" ? "M" : "Mme"; }
@@ -5022,6 +5033,31 @@ const OrdoLecture = (function (T) {
       }
     }
     return f;
+  }
+
+  // Qui est le patient, qui est le prescripteur (voir identifier() dans ordonnance.py).
+  function identifier(lignes, patients) {
+    const prenoms = new Set(patients.map((p) => norm(p.prenom || "")).filter(Boolean));
+    const corps = lignes.filter((l) => !MEDECIN.test(l));
+    let res = trouverPatients(corps, patients);
+    if (!res.length) res = trouverPatients(lignes, patients);
+    const sur = identiteSure(res);
+    const fiche = sur ? res[0][1] : null;
+    let lu = extraireIdentite(lignes, prenoms);
+    let alerte = "";
+    let presc;
+    if (fiche) {
+      presc = prescripteur(lignes, [fiche.nom || ""]);
+    } else {
+      presc = prescripteur(lignes, [lu.nom]);
+      if (lu.nom && lignes.some((l) => rx("⟨(docteur|dr|professeur|pr)⟩", "iu").test(l) && contient(cle(l), lu.nom))) {
+        lu = Object.fromEntries(Object.keys(lu).map((k) => [k, ""]));
+        presc = prescripteur(lignes);
+        alerte = "Le nom lu sur l'ordonnance est aussi celui d'un médecin : choisissez le patient dans la liste.";
+      }
+    }
+    return { patient: fiche, sur, candidats: res.map((r) => r[1]), indices: sur ? res[0][2] : [], lu, prescripteur: presc,
+      date: dateOrdonnance(lignes), alerte };
   }
 
   // --- examens
@@ -5193,7 +5229,7 @@ const OrdoLecture = (function (T) {
     return out;
   }
 
-  return { alertes, texteEtiquettesAlerte, tubesParExamen, FICHE_CHAMPS, norm, lireDate, fr, dateOrdonnance, prescripteur, aJeun, trouverPatients, identiteSure, extraireIdentite,
+  return { alertes, texteEtiquettesAlerte, tubesParExamen, FICHE_CHAMPS, norm, lireDate, fr, dateOrdonnance, prescripteur, aJeun, trouverPatients, identiteSure, extraireIdentite, identifier,
     trouverExamens, examensRecherche, lignesNonReconnues, resumeTubes };
 });
 const ORDO = OrdoLecture({"mois": ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"], "examens": [["nfs|hemogramme|numeration formule( sanguine)?|numeration", ["A597"], "NFS · plaquettes", true, ""], ["plaquettes", ["A601"], "Plaquettes seules", false, "déjà dans la NFS"], ["crp|proteine c reactive|c reactive protein", ["A560"], "CRP", true, ""], ["creatinine|creatininemie|creat|dfg", ["A483"], "Créatinine (DFG)", true, ""], ["clairance( de la creatinine)?", ["A482"], "Clairance de la créatinine", false, "vérifier : mesurée (urines) ou estimée"], ["uree", ["A586"], "Urée", true, ""], ["ionogramme( sanguin)?|iono( sanguin)?|ions", ["A571", "A554", "A470"], "Ionogramme (Na, K, Cl)", true, ""], ["ionogramme( sanguin)? complet|iono( sanguin)? complet", ["A571", "A554", "A470"], "Ionogramme (Na, K, Cl)", true, "« complet » : voir les compléments proposés"], ["sodium|natremie", ["A571"], "Sodium", true, ""], ["potassium|kaliemie", ["A554"], "Potassium", true, ""], ["chlore|chloremie", ["A470"], "Chlore", true, ""], ["bicarbonates|reserve alcaline", ["A567"], "Réserve alcaline (bicarbonates)", true, ""], ["glycemie( a jeun)?", ["A501"], "Glycémie à jeun", true, ""], ["hyperglycemie provoquee|hgpo", ["A504"], "Hyperglycémie provoquée", false, "protocole à préciser"], ["hba ?[i1l] ?c|a1c|hb glyquee|hemoglobine glyquee|hemoglobine glycosylee", ["A440"], "HbA1c", true, ""], ["bilan lipidique|anomalie lipidique|eal", ["A472", "A583", "A473", "A471"], "Bilan lipidique (cholestérol total, TG, LDL, HDL)", true, ""], ["cholesterol total|chol total|cholesterol", ["A472"], "Cholestérol total", true, ""], ["triglycerides", ["A583"], "Triglycérides", true, ""], ["tg", ["A583"], "Triglycérides", false, "« TG » : vérifier qu'il s'agit bien des triglycérides"], ["(?:cholesterol )?hdl(?: cholesterol)?", ["A471"], "HDL", true, ""], ["(?:cholesterol )?ldl(?: cholesterol)?", ["A473"], "LDL", true, ""], ["tsh( ?us| ultra sensible)?", ["A585"], "TSH", true, ""], ["t4 ?l|t4 libre", ["A604"], "T4 libre", true, ""], ["t3 ?l|t3 libre", ["A603"], "T3 libre", true, ""], ["ferritine|ferritinemie", ["A495"], "Ferritine", true, ""], ["transferrine|coefficient de saturation|cst", ["A582"], "Transferrine · CST", true, ""], ["vit(?:amine)? ?d(?: ?3)?|25 ?oh(?: ?(?:vitamine )?d(?: ?3)?)?", ["A589"], "Vitamine D (25-OH)", true, ""], ["vit(?:amine)? ?b ?12|b12|cobalamine", ["A588"], "Vitamine B12", true, ""], ["folates?(?: seriques?)?|(?:ac|acide) folique|vit(?:amine)? ?b ?9|b9", ["A498"], "Folates sériques (acide folique)", true, "sériques retenus ; si « globulaires » est demandé, corriger"], ["folates? (?:globulaires?|erythrocytaires?)", ["A497"], "Folates globulaires", true, ""], ["psa libre et total|psa total et libre", ["A563", "A562"], "PSA total et libre", true, ""], ["psa libre", ["A562"], "PSA libre", true, ""], ["psa( total)?", ["A563"], "PSA total", true, ""], ["asat|tgo", ["A579"], "ASAT (TGO)", true, ""], ["alat|tgp", ["A580"], "ALAT (TGP)", true, ""], ["transaminases", ["A579", "A580"], "Transaminases (ASAT, ALAT)", true, ""], ["ggt|g gt|gamma ?gt|gamma glutamyl( transferase| transpeptidase)?", ["A500"], "GGT", true, ""], ["pal|phosphatases alcalines", ["A548"], "Phosphatases alcalines", true, ""], ["bilirubine totale et conjuguee|bilirubine totale et directe", ["A460", "A459"], "Bilirubine totale et conjuguée", true, ""], ["bilirubine( totale)?", ["A460"], "Bilirubine totale", true, ""], ["bilirubine conjuguee|bilirubine directe", ["A459"], "Bilirubine conjuguée", true, ""], ["bilan hepatique|bilan du foie|fonction hepatique", ["A579", "A580", "A500", "A548", "A460"], "Bilan hépatique (ASAT, ALAT, GGT, PAL, bilirubine)", true, ""], ["bilan renal|bilan de la fonction renale|fonction renale", ["A483", "A586", "A571", "A554", "A470"], "Bilan rénal (créatinine/DFG, urée, ionogramme)", true, ""], ["albumine|albuminemie", ["A445"], "Albumine", true, ""], ["prealbumine", ["A556"], "Préalbumine", true, ""], ["microalbuminurie", ["A537"], "Microalbuminurie (urines)", true, ""], ["protides( totaux)?|proteines totales|protidemie", ["A561"], "Protides totaux", true, ""], ["electrophorese des proteines|eps|epp", ["A1434"], "Électrophorèse des protéines", true, ""], ["calcium( total)?|calcemie", ["A465"], "Calcium total", true, ""], ["calcium ionise", ["A695"], "Calcium ionisé", true, "à faire au laboratoire"], ["magnesium|magnesemie", ["A534"], "Magnésium", true, ""], ["phosphore|phosphoremie|phosphates?", ["A549"], "Phosphore", true, ""], ["acide urique|ac urique|uricemie", ["A442"], "Acide urique", true, ""], ["cpk|ck|creatine kinase|creatine phosphokinase", ["A481"], "CPK", true, ""], ["ldh", ["A529"], "LDH", true, ""], ["lipase|lipasemie", ["A531"], "Lipase", true, ""], ["tp|taux de prothrombine", ["A526"], "TP (sans anticoagulant)", true, ""], ["inr", ["A525"], "INR (sous anticoagulant)", true, ""], ["tca|tck", ["A576"], "TCA", true, ""], ["fibrinogene", ["A496"], "Fibrinogène", true, ""], ["d dimeres?", ["A487"], "D-dimères", true, ""], ["facteur v(?! leiden)", ["A1441"], "Activité du facteur V (2 tubes bleus)", false, "≠ facteur V Leiden (génétique)"], ["facteur v leiden|leiden", ["A852"], "Facteur V Leiden (génétique)", false, "formulaire / consentement"], ["vs|vitesse de sedimentation", ["A606"], "VS", true, ""], ["nt ?pro ?bnp", ["A1128"], "NT-proBNP", true, ""], ["bnp", ["A1128"], "NT-proBNP", false, "BNP demandé ≠ NT-proBNP : vérifier"], ["groupe sanguin|groupage|groupe rhesus", ["A507"], "Groupe sanguin", false, "protocole (2 déterminations)"], ["rai|agglutinines irregulieres", ["A566"], "RAI", true, ""], ["vih|hiv", ["A518"], "VIH", false, "vérifier le consentement"], ["hepatite c|vhc", ["A516"], "Hépatite C (sérologie)", true, ""], ["ecbu", ["A608"], "ECBU (urines)", true, ""], ["procalcitonine|pct", ["A557"], "Procalcitonine", true, ""], ["troponine", ["A584"], "Troponine", true, ""], ["anti tpo|atpo", ["A453"], "Anticorps anti-TPO", true, ""], ["fsh", ["A499"], "FSH", true, ""], ["cortisol", ["A478"], "Cortisol", true, ""], ["digoxine|digoxinemie", ["A595"], "Digoxine", true, "horaire de prise à noter"], ["lithium|lithiemie", ["A532"], "Lithium", true, "horaire de prise à noter"], ["acide valproique|depakine", ["A1169"], "Acide valproïque", true, "horaire de prise à noter"], ["pth|parathormone", ["A564"], "PTH", true, ""], ["fer(?: serique)?|ferremie|sideremie", ["A494"], "Fer sérique", true, ""], ["amylase|amylasemie", ["A448"], "Amylase", true, ""], ["reticulocytes", ["A602"], "Réticulocytes", true, ""], ["haptoglobine", ["A508"], "Haptoglobine", true, ""], ["ca ?125", ["A462"], "CA 125", true, ""], ["ca ?19 ?9", ["A464"], "CA 19-9", true, ""], ["ca ?15 ?3", ["A463"], "CA 15-3", true, ""], ["ace|antigene carcino ?embryonnaire", ["A441"], "ACE", true, ""], ["afp|alpha ?foeto ?proteine", ["A444"], "Alpha-fœtoprotéine", true, ""], ["prolactine", ["A559"], "Prolactine", true, ""], ["oestradiol|estradiol", ["A543"], "Œstradiol", true, ""], ["progesterone", ["A558"], "Progestérone", true, ""], ["lh", ["A530"], "LH", true, ""], ["testosterone( totale?)?", ["A605"], "Testostérone", false, "forme demandée à vérifier"], ["b ?hcg|beta ?hcg|hcg", ["A509"], "HCG", false, "forme demandée à vérifier"], ["syphilis|tpha|vdrl", ["A573"], "Sérologie syphilis", false, "à vérifier"], ["toxoplasmose", ["A581"], "Toxoplasmose (IgG + IgM)", true, ""], ["rubeole", ["A569"], "Rubéole (IgG)", false, "IgG seules ou IgM ?"], ["ag ?hbs", ["A515"], "Antigène HBs", true, ""], ["(?:ac )?anti ?hbs", ["A512"], "Anticorps anti-HBs", true, ""], ["(?:ac )?anti ?hbc", ["A513"], "Anticorps anti-HBc IgM", false, "IgM ou anticorps totaux ?"], ["coproculture", ["A614"], "Coproculture (selles)", true, ""], ["hemocultures?", ["A653"], "Hémocultures", false, "protocole à préciser"], ["cdt", ["A1433"], "CDT", true, ""], ["facteurs? rhumatoides?", ["A1129"], "Facteur rhumatoïde", true, ""]], "ions": {"na": [["A571"], "Sodium"], "k": [["A554"], "Potassium"], "cl": [["A470"], "Chlore"], "ca": [["A465"], "Calcium total"], "mg": [["A534"], "Magnésium"]}, "motsVides": ["a", "ainsi", "au", "aux", "avec", "bilan", "d", "de", "des", "dosage", "dosages", "du", "en", "et", "exploration", "jeun", "l", "la", "le", "les", "ou", "plasmatique", "plus", "que", "recherche", "sang", "sanguin", "sanguine", "serique", "seriques", "sur", "taux", "un", "une", "us"], "urinaires": ["A482", "A537", "A608"], "administratif": "^(docteur|dr|professeur|pr|monsieur|madame|mademoiselle|mme|mlle|m )\\b|^(tel|telephone|fax|email|mail)\\b|\\b(rpps|finess|cerfa|apicrypt)\\b|^am \\d|^n \\d|^\\d{5}\\b|^\\d+ (bis |ter )?(rue|route|avenue|chemin|place|impasse|boulevard|allee)\\b|^(rue|route|avenue) |^nee? (e )?le\\b|^date de naissance|^(le |a [a-z ]+ le )?\\d{1,2} \\d{1,2} \\d{2,4}$|^le \\d{1,2} [a-z]+ \\d{4}$|^(poids|taille|age)\\b|^prescriptions? (relatives|sans rapport|medicales?$)|affection (de longue duree|exonerante)|maladies intercurrentes|^ordonnance|^signature|^(merci de )?(faire )?(pratiquer|realiser|effectuer)$|^analyses?( avec prelevement)?( a (domicile|faire))?$|^(bilan|examens?) (sanguin|biologique)s?( a (jeun|domicile|faire))?$|^prise de sang( a domicile)?( par (un |une )?(ide|infirmiere?))?( a jeun)?$|^a jeun$|^a domicile$|^medecin (generaliste|traitant)\\b|^[a-z ]+ le \\d{1,2}(er)? [a-z]+ \\d{4}$", "alertes": {"A507": [[1, "GROUPE : 2 PRÉLÈVEMENTS", "2 prises de sang séparées, dans 2 boîtes avec leurs fiches de transmission ; état civil complet (nom de naissance obligatoire).", true]], "A566": [[1, "RAI : fiche + antécédents", "État civil complet, date et heure, préleveur et prescripteur ; renseigner transfusions, Rhophylac, grossesse.", true]], "A852": [[1, "LEIDEN : consentement signé", "Fiche thrombophilie héréditaire avec attestation de consultation et consentement.", true]], "A653": [[1, "HÉMOCULTURE : protocole", "Suivre le protocole de prélèvement des hémocultures.", true]], "A504": [[1, "HGPO : à jeun, protocole", "Jeûne strict ; protocole d'hyperglycémie provoquée à suivre.", true]], "A695": [[1, "Ca IONISÉ : au laboratoire", "À prélever au laboratoire, à jeun.", true]], "A1441": [[1, "FACTEUR V : voir hémostase", "2 tubes bleus ; exigences d'hémostase et acheminement à confirmer.", true]], "A478": [[2, "CORTISOL : 7-10 h ou 16 h", "Prélever entre 7 et 10 h, ou à 16 h, ou selon la prescription.", true]], "A532": [[2, "LITHIUM : AVANT la prise", "Avant la prise du médicament, idéalement 12 h après la précédente ; noter l'heure de prise et la forme.", true]], "A595": [[2, "DIGOXINE : ≥ 12 h après prise", "Au moins 12 h (de préférence 24 h) après la dernière dose ; noter posologie et heures.", true]], "A1169": [[2, "VALPROATE : avant la prise", "Toujours à la même heure, avant une nouvelle prise ; noter médicament, posologie et heures.", true]], "A494": [[2, "FER : le matin", "Jeûne strict, prélèvement le matin.", true]], "A559": [[2, "PROLACTINE : repos 15-20 min", "Après 15 à 20 min de repos, allongé si possible, de préférence à jeun ; noter le jour du cycle.", true]], "A499": [[4, "NOTER jour du cycle", "Renseigner le jour du cycle sur la fiche.", true]], "A530": [[4, "NOTER jour du cycle", "Renseigner le jour du cycle sur la fiche.", true]], "A543": [[4, "NOTER jour du cycle", "Renseigner le jour du cycle sur la fiche.", true]], "A509": [[4, "HCG : noter dernières règles", "Date des dernières règles, grossesse.", true]], "A525": [[4, "INR : noter anticoagulant", "Noter le traitement (Sintrom, Coumadine, Préviscan, AOD).", true]], "A576": [[4, "TCA : noter héparine + heure", "Noter héparine/HBPM, date et heure d'injection. Au laboratoire sous 2 h avec héparine, 6 h sans.", true]], "A498": [[4, "FOLATES : abri lumière", "Protéger de la lumière.", true]], "A554": [[4, "K : sans garrot si possible", "Consigne du cabinet ; éviter l'hémolyse.", true]], "A608": [[4, "ECBU : toilette, flacon boraté", "Toilette, éliminer le premier jet ; flacon boraté rempli à 50 % minimum.", true]], "A614": [[4, "COPRO : avant antibiotique", "Si possible pendant la diarrhée et avant antibiotique ; formulaire requis.", true]], "A537": [[4, "MICROALBU : urines", "Urines de miction, de 24 h, ou 2e urine du matin.", true]], "A482": [[4, "CLAIRANCE : urines 24 h", "Recueil des urines des 24 heures.", true]], "A589": [[6, "Vitamine D : remboursement", "Prise en charge dans 6 cas seulement (rachitisme, ostéomalacie, greffe rénale, chirurgie bariatrique, chutes répétées, médicament l'imposant).", false]], "A487": [[6, "Noter les symptômes", "Type et date des symptômes.", false]], "A584": [[6, "Noter les symptômes", "Type et date des symptômes.", false]], "A601": [[6, "Noter traitement HBPM", "Signaler un traitement par HBPM.", false]]}});
@@ -5984,7 +6020,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "3656dfe2f2";
+  const VERSION_PAGE = "81b4a4cbc4";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
@@ -6391,6 +6427,7 @@ function FeuillePilulier() {
   const GRIS_CLAIR = [192, 198, 208];
   const BANDE = [240, 243, 247];
   const VIOLET = [132, 87, 166];
+  const ENCADRE = [221, 229, 242];
   const LARGEUR_PAGE = 842, HAUTEUR_PAGE = 595, MARGE = 34;
   const LARGEUR_COLONNE = 108, ECART = 6, HAUT_ENTETE = 34, LARGEUR_NOM_MINI = 190;
   const FRACTIONS = { "0,25": "¼", "0,5": "½", "0,75": "¾" };
@@ -6508,10 +6545,22 @@ function FeuillePilulier() {
       if (premiere) {
         p.texte(MARGE, HAUTEUR_PAGE - MARGE - 24, d.patient || "", 26, SOMBRE, true);
         p.texte(MARGE, HAUTEUR_PAGE - MARGE - 44, d.sous_titre || "", 12, SOMBRE);
-        (d.infos || []).slice(0, 3).forEach((ligne, i) => p.texte(LARGEUR_PAGE - MARGE, HAUTEUR_PAGE - MARGE - 14 - i * 16, ligne, 10, SOMBRE, false, "d"));
+        // encadré bien visible : « Ordonnance du … » (gras, plus gros) puis le prescripteur
+        const infos = (d.infos || []).filter(Boolean).slice(0, 3);
+        if (infos.length) {
+          const w = Math.min(Math.max(...infos.map((t, i) => largeur(t, i === 0 ? 15 : 12, i === 0))) + 28, 330);
+          const h = 32 + (infos.length > 1 ? 4 + 15 * (infos.length - 1) : 0) + (infos.length > 1 ? 8 : 0);
+          const x0 = LARGEUR_PAGE - MARGE - w, y0 = HAUTEUR_PAGE - MARGE + 4;
+          p.rect(x0, y0 - h, w, h, ENCADRE, 9);
+          infos.forEach((t, i) => {
+            const taille = ajuster(t, i === 0 ? 15 : 12, w - 28, i === 0);
+            p.texte(x0 + 14, y0 - 24 - (i === 0 ? 0 : 4 + 15 * i), t, taille, SOMBRE, i === 0);
+          });
+        }
         haut = HAUTEUR_PAGE - MARGE - 66;
       } else {
         p.texte(MARGE, HAUTEUR_PAGE - MARGE - 12, (d.patient || "") + " (suite)", 14, SOMBRE, true);
+        p.texte(LARGEUR_PAGE - MARGE, HAUTEUR_PAGE - MARGE - 12, (d.infos || []).filter(Boolean).join(" • "), 11, SOMBRE, true, "d");
         haut = HAUTEUR_PAGE - MARGE - 26;
       }
       p.texte(MARGE + 14, haut - 21, "NOM SUR LA BOÎTE / MOLÉCULE", 10, SOMBRE, true);
@@ -6653,6 +6702,31 @@ function FeuillePilulier() {
     return (libelles && libelles.length ? libelles : PRESET_MOMENTS).map((libelle, i) => ({ cle: String(i), libelle }));
   }
 
+  // « NOM Prénom » : nom de famille en majuscules, prénom en minuscules avec l'initiale en majuscule.
+  function nomComplet(nom, prenom) {
+    const p = (prenom || "").split(/\s+/).filter(Boolean).map((w) => w.split("-").map((x) => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase()).join("-")).join(" ");
+    return [(nom || "").toUpperCase().split(/\s+/).filter(Boolean).join(" "), p].filter(Boolean).join(" ");
+  }
+
+  // Ce qui s'imprime sous le nom : « Née le 12/03/1940 (86 ans) • 3 rue des Lilas, 21000 DIJON • 03 80 00 00 00 ».
+  // `aujourdhui` : « AAAA-MM-JJ » (passé en paramètre pour que le résultat soit le même partout).
+  function lignePatient(fiche, aujourdhui) {
+    const morceaux = [];
+    const m = /(\d{1,2})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{4})/.exec(fiche.ddn || "");
+    if (m) {
+      const j = Number(m[1]), mo = Number(m[2]), a = Number(m[3]);
+      const [ay, am, aj] = aujourdhui.split("-").map(Number);
+      const age = ay - a - ((am < mo || (am === mo && aj < j)) ? 1 : 0);
+      const ne = fiche.sexe === "F" || ["Mme", "Mlle"].includes(fiche.civilite) ? "Née" : (fiche.sexe === "H" || fiche.civilite === "M" ? "Né" : "Né(e)");
+      morceaux.push(`${ne} le ${String(j).padStart(2, "0")}/${String(mo).padStart(2, "0")}/${a}` + (age >= 0 && age < 130 ? ` (${age} ans)` : ""));
+    }
+    const ville = [fiche.codepostal || "", fiche.commune || ""].filter(Boolean).join(" ");
+    const adresse = [(fiche.adresse || "").split(/\s+/).filter(Boolean).join(" "), ville].filter(Boolean).join(", ");
+    if (adresse) morceaux.push(adresse);
+    if ((fiche.telephone || "").trim()) morceaux.push(fiche.telephone.trim());
+    return morceaux.join(" • ");
+  }
+
   const POSITION = { matin: "0", midi: "1", soir: "2", coucher: "3" };
   // Copie modifiable des médicaments lus pour la feuille : les moments des cartes deviennent des positions
   // (matin = colonne 0, midi = 1, soir = 2, coucher = 3), « si besoin » reste « besoin ».
@@ -6665,7 +6739,7 @@ function FeuillePilulier() {
     });
   }
 
-  return { feuille, repartir, texteHors, lireColonnes, colonnesDepuisLibelles, modeleFeuille, largeur, afficheQuantite, PRESET_MOMENTS, PRESET_3H };
+  return { feuille, repartir, texteHors, lireColonnes, colonnesDepuisLibelles, modeleFeuille, nomComplet, lignePatient, largeur, afficheQuantite, PRESET_MOMENTS, PRESET_3H };
 }
   // ===================== Étiquette médicament =====================
   // Trois gestes : taper les premières lettres -> toucher le médicament -> toucher le dosage (les plus courants
@@ -7058,6 +7132,9 @@ function FeuillePilulier() {
   const MED_ORDO = MedicOrdo(MED);
   const FEUILLE = FeuillePilulier();
   let medOrdoLignes = [];
+  let medOrdoIdent = null;      // patient et prescripteur reconnus (ORDO.identifier)
+  let medOrdoPatient = null;    // fiche du répertoire liée à l'ordonnance
+  let medOrdoSurPatient = null; // la feuille de piluliers s'y abonne : elle reprend la fiche choisie
   const MED_ORDO_POSO_KEY = "fichero_medic_ordo_poso_v1";
   // Étiquettes de l'ordonnance : avec ou sans la posologie (mémorisé). La feuille de piluliers garde toujours les moments de prise.
   function medOrdoAvecPoso() { try { return localStorage.getItem(MED_ORDO_POSO_KEY) !== "0"; } catch (e) { return true; } }
@@ -7171,6 +7248,58 @@ function FeuillePilulier() {
     return c;
   }
 
+  // Relie l'ordonnance à une fiche patient du répertoire (reconnue d'office quand l'identité est sûre) : date de naissance
+  // et coordonnées passent alors sur la feuille de piluliers.
+  function medBarrePatient(parent, lignes) {
+    medOrdoIdent = typeof ORDO !== "undefined" ? ORDO.identifier(lignes, patients) : null;
+    medOrdoPatient = null;
+    const cadre = document.createElement("div");
+    const lib = document.createElement("label");
+    lib.className = "med-etiq";
+    lib.textContent = "Patient (fiche du répertoire)";
+    const wrap = document.createElement("div");
+    wrap.className = "suggest-wrap";
+    const champ = document.createElement("input");
+    champ.type = "text";
+    champ.placeholder = "Rechercher (nom, prénom)…";
+    champ.autocomplete = "off"; champ.autocapitalize = "none"; champ.spellcheck = false;
+    const suggest = document.createElement("ul");
+    suggest.className = "suggest";
+    suggest.hidden = true;
+    wrap.append(champ, suggest);
+    const info = document.createElement("div");
+    info.className = "hint";
+    cadre.append(lib, wrap, info);
+    parent.appendChild(cadre);
+    const recherche = attachSearch(champ, suggest);
+    recherche.setLabels(patients.map(patientLabel));
+    const dire = (texte, couleur) => { info.textContent = texte; info.style.color = couleur; info.style.fontWeight = "700"; };
+    const lier = (fiche, texte, couleur) => {
+      medOrdoPatient = fiche;
+      dire(texte, couleur);
+      if (medOrdoSurPatient) medOrdoSurPatient(fiche);
+    };
+    champ.addEventListener("change", () => {
+      const fiche = patients.find((p) => patientLabel(p) === champ.value) || null;
+      if (fiche) lier(fiche, "Patient choisi à la main : vérifiez l'identité.", "#b45309");
+      else if (!champ.value.trim()) lier(null, "Aucun patient lié : nom et informations à saisir à la main sur la feuille.", "#b45309");
+    });
+    const r = medOrdoIdent;
+    if (!patients.length) {
+      dire("Aucune liste de patients sur ce téléphone (rubrique « Mettre à jour » de l'accueil) : nom à saisir à la main.", "#b45309");
+    } else if (r && r.patient) {
+      champ.value = patientLabel(r.patient);
+      lier(r.patient, "Reconnu sur l'ordonnance : " + r.indices.join(", ") + ". Vérifiez que c'est bien lui.", "#047857");
+    } else if (r && r.candidats.length) {
+      dire("À confirmer. Ressemblances : " + r.candidats.slice(0, 3).map(patientLabel).join(" ; "), "#b45309");
+    } else if (r && r.lu.nom) {
+      dire(`Patient absent du répertoire. Lu sur l'ordonnance : ${FEUILLE.nomComplet(r.lu.nom, r.lu.prenom)} (à vérifier). Choisissez sa fiche ci-dessus si elle existe.`, "#b45309");
+    } else {
+      dire("Patient non reconnu : choisissez-le ci-dessus (la feuille aura alors sa date de naissance).", "#b3261e");
+    }
+    if (r && r.alerte) dire(r.alerte, "#b3261e");
+  }
+
   function medOrdoAnalyser() {
     if (!medPrepare) { medEls.statut.textContent = "La liste des médicaments n'est pas chargée."; return; }
     const lignes = $("medOrdoTexte").value.split(/\r?\n/).filter((l) => l.trim());
@@ -7180,6 +7309,7 @@ function FeuillePilulier() {
     medOrdoCartes = [];
     if (!lignes.length) { medEls.statut.textContent = "Collez d'abord le texte de l'ordonnance."; return; }
     medEls.statut.textContent = "";
+    medBarrePatient(liste, lignes);
     const usage = {};
     const deja = {};
     for (const [nom, u] of Object.entries(medUsage())) {
@@ -7249,8 +7379,8 @@ function FeuillePilulier() {
     const cols = medFeuilleColonnes(champs);
     const meds = champs.meds.filter((m) => m.nom.trim()).map((m) => Object.assign({}, m, { nom: m.nom.split(/\s+/).filter(Boolean).join(" ") }));
     const { lignes, hors } = FEUILLE.repartir(meds, cols);
-    return FEUILLE.feuille({ patient: champs.patient.value.trim().toUpperCase(),
-      infos: champs.infos.value.split("\n").map((x) => x.trim()).filter(Boolean), colonnes: cols, lignes, hors,
+    return FEUILLE.feuille({ patient: champs.patient.value.trim(), sous_titre: champs.sous.value.trim(),
+      infos: champs.infos.value.split(/\n| • /).map((x) => x.trim()).filter(Boolean), colonnes: cols, lignes, hors,
       remarque: champs.remarque.value.trim(), edition: champs.edition.value.trim() });
   }
 
@@ -7309,15 +7439,12 @@ function FeuillePilulier() {
     aide.className = "hint";
     aide.textContent = "Tout est modifiable ici sans changer les étiquettes. Colonnes : « MATIN, MIDI… » ou des heures (« 7 h, 10 h, 13 h… »). Les quantités restent à leur place quand on change les colonnes : vérifiez-les ensuite.";
     carte.appendChild(aide);
-    let patient = "", infos = "";
-    if (typeof ORDO !== "undefined") {
-      try {
-        const f = ORDO.extraireIdentite(medOrdoLignes);
-        patient = ((f.prenom || "") + " " + (f.nom || "")).trim().toUpperCase();
-        const d = ORDO.dateOrdonnance(medOrdoLignes), p = ORDO.prescripteur(medOrdoLignes);
-        infos = [d ? `Ordonnance du ${d}` : "", p].filter(Boolean).join(" • ");
-      } catch (e) { /* tout est modifiable ci-dessous */ }
-    }
+    const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+    const identite = (fiche) => fiche
+      ? [FEUILLE.nomComplet(fiche.nom, fiche.prenom), FEUILLE.lignePatient(fiche, aujourdhui())]
+      : [medOrdoIdent ? FEUILLE.nomComplet(medOrdoIdent.lu.nom, medOrdoIdent.lu.prenom) : "", ""];
+    const [patient, sous] = identite(medOrdoPatient);
+    const infos = medOrdoIdent ? [medOrdoIdent.date ? `Ordonnance du ${medOrdoIdent.date}` : "", medOrdoIdent.prescripteur].filter(Boolean).join(" • ") : "";
     const champs = { meds: [] };
     const champ = (libelle, element, valeur) => {
       const l = document.createElement("label");
@@ -7329,7 +7456,10 @@ function FeuillePilulier() {
       return element;
     };
     champs.patient = champ("Patient", document.createElement("input"), patient);
+    champs.sous = champ("Sous le nom (naissance, adresse…)", document.createElement("input"), sous);
     champs.infos = champ("En-tête (ordonnance, prescripteur…)", document.createElement("input"), infos);
+    // un patient choisi (ou changé) dans la liste du haut met à jour nom et informations de la feuille
+    medOrdoSurPatient = (fiche) => { const [p, s] = identite(fiche); champs.patient.value = p; champs.sous.value = s; };
     champs.colonnes = champ("Colonnes (séparées par des virgules)", document.createElement("input"), FEUILLE.PRESET_MOMENTS.join(", "));
     const presets = document.createElement("div");
     presets.className = "med-feuille-boutons";
