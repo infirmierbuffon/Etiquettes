@@ -529,12 +529,19 @@
   .med-pastille.on button.med-puce { color: #fff; }
   input.med-precision { width: 100%; box-sizing: border-box; margin: 0 0 12px; font-size: 16px; }
   .med-carte input.med-precision { margin: 0 0 8px; font-size: 15px; }
-  .med-feuille textarea.med-precision { font-family: inherit; resize: vertical; }
+  .med-feuille textarea.med-precision { font-family: inherit; resize: vertical; width: 100%; box-sizing: border-box; }
   .med-feuille-ligne { border-top: 1px solid #e3e7ee; padding: 8px 0; }
   .med-feuille-nom { font-weight: 700; font-size: 16px; margin-bottom: 6px; }
+  .med-feuille-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; }
+  .med-feuille-actions button { flex: 1 1 auto; margin: 0; padding: 9px 10px; font-size: 14px; }
+  .med-feuille input.med-gras { font-weight: 700; }
+  .med-feuille-ligne input.med-precision { margin-bottom: 6px; }
   .med-feuille-pil { display: flex; align-items: center; gap: 6px; font-size: 15px; margin-top: 6px; }
   .med-feuille-pil input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent-medic); }
-  .med-feuille .med-puces { margin: 0; }
+  .med-feuille .med-puces { margin: 0 0 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .med-feuille .med-pastille { flex: none; min-width: 0; }
+  .med-feuille button.med-puce { font-size: 13px; padding: 8px 2px; white-space: nowrap; }
+  .med-feuille button.med-pm { min-width: 32px; }
   .med-feuille > button.secondary { width: 100%; margin: 8px 0; padding: 11px; font-size: 15px; }
   .med-feuille-boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
   .med-feuille-boutons button { flex: 1 1 auto; margin: 0; padding: 12px 14px; font-size: 16px; border-radius: 12px; }
@@ -5977,7 +5984,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "8ec46bd7d6";
+  const VERSION_PAGE = "3656dfe2f2";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
@@ -6374,13 +6381,18 @@ function FeuillePilulier() {
   const LARGEUR_GRAS = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584, 722, 744, 556, 278, 556, 500, 1000, 556, 556, 333, 1000, 667, 333, 1000, 556, 611, 556, 556, 278, 278, 500, 500, 350, 556, 1000, 333, 1000, 556, 333, 944, 556, 500, 667, 278, 333, 556, 556, 556, 556, 280, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 549, 333, 333, 333, 576, 556, 278, 333, 333, 365, 556, 750, 750, 750, 611, 722, 722, 722, 722, 722, 722, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 556, 556, 556, 556, 556, 278, 278, 278, 278, 611, 611, 611, 611, 611, 611, 611, 549, 611, 611, 611, 611, 611, 556, 611, 556];
   const MOMENTS = [["matin", "MATIN", [200, 120, 15]], ["midi", "MIDI", [26, 133, 118]],
                    ["soir", "SOIR", [74, 106, 181]], ["coucher", "COUCHER", [132, 87, 166]]];
+  // couleurs des colonnes (les 4 premières = matin, midi, soir, coucher ; les suivantes servent aux colonnes libres)
+  const COULEURS = MOMENTS.map((m) => m[2]).concat([[190, 64, 98], [86, 140, 50], [150, 100, 60], [90, 105, 125], [0, 120, 160], [170, 60, 60]]);
+  const PRESET_MOMENTS = ["MATIN", "MIDI", "SOIR", "COUCHER"];
+  const PRESET_3H = ["7 h", "10 h", "13 h", "16 h", "19 h", "22 h"];
+  const MAX_COLONNES = 8;
   const SOMBRE = [27, 45, 67];
   const GRIS = [107, 122, 140];
   const GRIS_CLAIR = [192, 198, 208];
   const BANDE = [240, 243, 247];
   const VIOLET = [132, 87, 166];
   const LARGEUR_PAGE = 842, HAUTEUR_PAGE = 595, MARGE = 34;
-  const LARGEUR_COLONNE = 108, ECART = 6, HAUT_ENTETE = 34;
+  const LARGEUR_COLONNE = 108, ECART = 6, HAUT_ENTETE = 34, LARGEUR_NOM_MINI = 190;
   const FRACTIONS = { "0,25": "¼", "0,5": "½", "0,75": "¾" };
   // caractères cp1252 qui ne sont pas à la même place qu'en Unicode
   const CP1252 = { "€": 0x80, "‚": 0x82, "ƒ": 0x83, "„": 0x84, "…": 0x85, "†": 0x86, "‡": 0x87, "ˆ": 0x88, "‰": 0x89, "Š": 0x8a,
@@ -6482,8 +6494,11 @@ function FeuillePilulier() {
     const lignes = d.lignes || [], hors = d.hors || [];
     const remarque = (d.remarque || "").trim();
     const largeurTable = LARGEUR_PAGE - 2 * MARGE;
-    const largeurNom = largeurTable - 4 * (LARGEUR_COLONNE + ECART);
-    const xCols = [0, 1, 2, 3].map((i) => MARGE + largeurNom + ECART + i * (LARGEUR_COLONNE + ECART));
+    const cols = (d.colonnes && d.colonnes.length ? d.colonnes : MOMENTS.map(([cle, libelle]) => ({ cle, libelle }))).slice(0, MAX_COLONNES);
+    const nc = cols.length;
+    const lc = Math.min(LARGEUR_COLONNE, (largeurTable - LARGEUR_NOM_MINI - nc * ECART) / nc);
+    const largeurNom = largeurTable - nc * (lc + ECART);
+    const xCols = cols.map((_, i) => MARGE + largeurNom + ECART + i * (lc + ECART));
     const bas = MARGE + 12;
 
     function nouvelle(premiere) {
@@ -6500,10 +6515,10 @@ function FeuillePilulier() {
         haut = HAUTEUR_PAGE - MARGE - 26;
       }
       p.texte(MARGE + 14, haut - 21, "NOM SUR LA BOÎTE / MOLÉCULE", 10, SOMBRE, true);
-      MOMENTS.forEach(([, libelle, coul], i) => {
-        const x = xCols[i];
-        p.rect(x, haut - HAUT_ENTETE, LARGEUR_COLONNE, HAUT_ENTETE, coul, 7);
-        p.texte(x + LARGEUR_COLONNE / 2, haut - 22, libelle, 14, [255, 255, 255], true, "c");
+      cols.forEach((col, k) => {
+        const x = xCols[k];
+        p.rect(x, haut - HAUT_ENTETE, lc, HAUT_ENTETE, COULEURS[k], 7);
+        p.texte(x + lc / 2, haut - 22, col.libelle, ajuster(col.libelle, 14, lc - 8, true), [255, 255, 255], true, "c");
       });
       return [p, haut - HAUT_ENTETE - 6];
     }
@@ -6516,14 +6531,16 @@ function FeuillePilulier() {
       page.texte(MARGE + 14, y - hauteurLigne / 2 - 1, ligne.nom, taille, SOMBRE, true);
       const detail = ajuster(ligne.detail || "", 9, largeurNom - 22, false);
       page.texte(MARGE + 14, y - hauteurLigne / 2 - 13, ligne.detail || "", detail, GRIS);
-      MOMENTS.forEach(([cle, , coul], k) => {
+      cols.forEach((col, k) => {
         const x = xCols[k];
-        const q = (ligne.prises || {})[cle];
+        const coul = COULEURS[k];
+        const q = (ligne.prises || {})[col.cle];
         if (q) {
-          page.rect(x + 10, y - hauteurLigne + 5, LARGEUR_COLONNE - 20, hauteurLigne - 10, melange(coul), 6);
-          page.texte(x + LARGEUR_COLONNE / 2, y - hauteurLigne / 2 - 7, afficheQuantite(q), 20, coul, true, "c");
+          const aff = afficheQuantite(q);
+          page.rect(x + 10, y - hauteurLigne + 5, lc - 20, hauteurLigne - 10, melange(coul), 6);
+          page.texte(x + lc / 2, y - hauteurLigne / 2 - 7, aff, ajuster(aff, 20, lc - 24, true, 10), coul, true, "c");
         } else {
-          page.texte(x + LARGEUR_COLONNE / 2, y - hauteurLigne / 2 - 5, "-", 14, GRIS_CLAIR, true, "c");
+          page.texte(x + lc / 2, y - hauteurLigne / 2 - 5, "-", 14, GRIS_CLAIR, true, "c");
         }
       });
       y -= hauteurLigne;
@@ -6586,10 +6603,23 @@ function FeuillePilulier() {
     return octets;
   }
 
-  // medicaments : [{nom, poso: {moment: quantité}, precision, detail, pilulier}] -> { lignes, hors }
-  // Au pilulier : ce qui se prend matin, midi, soir ou coucher en comprimé/gélule. Le reste (si besoin, buvable,
-  // injectable, patch…) va « hors pilulier » avec sa posologie en toutes lettres.
-  function repartir(medicaments) {
+  // Posologie en toutes lettres : « 1 MATIN - 0,5 SOIR » (colonnes nommées par une heure : « 7 h : 1 - 13 h : 1 »).
+  function textePrises(poso, colonnes) {
+    const cols = colonnes && colonnes.length ? colonnes : MOMENTS.map(([cle, libelle]) => ({ cle, libelle }));
+    const morceaux = [];
+    for (const col of cols) {
+      const q = poso[col.cle];
+      if (q) morceaux.push(/^[0-9]/.test(col.libelle) ? `${col.libelle} : ${q}` : `${q} ${col.libelle}`);
+    }
+    if ("besoin" in poso) morceaux.push("SI BESOIN");
+    return morceaux.join(" - ");
+  }
+
+  // medicaments : [{nom, poso: {colonne: quantité}, precision, detail, pilulier, texte}] -> { lignes, hors }
+  // colonnes : [{cle, libelle}] (par défaut matin, midi, soir, coucher). Au pilulier : tout ce qui a une prise dans une
+  // colonne et qui est en comprimé/gélule (case « pilulier »). Le reste (si besoin, buvable, injectable, patch…) va
+  // « hors pilulier » avec sa posologie en toutes lettres, ou avec le « texte » tapé à la main s'il y en a un.
+  function repartir(medicaments, colonnes) {
     const lignes = [], hors = [];
     for (const m of medicaments) {
       const poso = m.poso || {};
@@ -6599,18 +6629,43 @@ function FeuillePilulier() {
       if (Object.keys(prises).length && m.pilulier !== false) {
         const detail = [m.detail || "", "besoin" in poso ? "SI BESOIN" : "", precision].filter(Boolean).join(" • ");
         lignes.push({ nom: m.nom, detail, prises });
+      } else if (m.texte !== undefined && m.texte !== null) {
+        hors.push({ nom: m.nom, texte: m.texte });
       } else {
-        const morceaux = [["matin", "MATIN"], ["midi", "MIDI"], ["soir", "SOIR"], ["coucher", "COUCHER"]]
-          .filter(([c]) => poso[c]).map(([c, lib]) => `${poso[c]} ${lib}`);
-        if ("besoin" in poso) morceaux.push("SI BESOIN");
-        const texte = morceaux.join(" - ");
-        hors.push({ nom: m.nom, texte: [texte, precision].filter(Boolean).join(" ") });
+        hors.push({ nom: m.nom, texte: [textePrises(poso, colonnes), precision].filter(Boolean).join(" ") });
       }
     }
     return { lignes, hors };
   }
 
-  return { feuille, repartir, largeur, afficheQuantite };
+  // Ce qui s'imprimera dans « hors pilulier » pour ce médicament (sa posologie, ou le texte tapé à la main).
+  function texteHors(m, colonnes) {
+    return repartir([Object.assign({}, m, { pilulier: false })], colonnes).hors[0].texte;
+  }
+
+  // « 7 h, 10 h ; 13 h » -> ["7 h", "10 h", "13 h"] (8 colonnes au plus)
+  function lireColonnes(texte) {
+    return texte.split(/[,;\n]/).map((p) => p.split(/\s+/).filter(Boolean).join(" ")).filter(Boolean).slice(0, MAX_COLONNES);
+  }
+
+  // Colonnes de la feuille ; la clé est la POSITION (« 0 », « 1 »…) : renommer une colonne garde ses quantités.
+  function colonnesDepuisLibelles(libelles) {
+    return (libelles && libelles.length ? libelles : PRESET_MOMENTS).map((libelle, i) => ({ cle: String(i), libelle }));
+  }
+
+  const POSITION = { matin: "0", midi: "1", soir: "2", coucher: "3" };
+  // Copie modifiable des médicaments lus pour la feuille : les moments des cartes deviennent des positions
+  // (matin = colonne 0, midi = 1, soir = 2, coucher = 3), « si besoin » reste « besoin ».
+  function modeleFeuille(medicaments) {
+    return medicaments.map((m) => {
+      const poso = {};
+      for (const c of Object.keys(m.poso || {})) poso[POSITION[c] !== undefined ? POSITION[c] : c] = m.poso[c];
+      return { nom: m.nom || "", detail: m.detail || "", precision: m.precision || "", pilulier: m.pilulier === undefined ? true : !!m.pilulier,
+        texte: null, poso };
+    });
+  }
+
+  return { feuille, repartir, texteHors, lireColonnes, colonnesDepuisLibelles, modeleFeuille, largeur, afficheQuantite, PRESET_MOMENTS, PRESET_3H };
 }
   // ===================== Étiquette médicament =====================
   // Trois gestes : taper les premières lettres -> toucher le médicament -> toucher le dosage (les plus courants
@@ -6656,15 +6711,15 @@ function FeuillePilulier() {
 
   // Une pastille par moment : un appui la coche (quantité « 1 ») ; « − » et « + » de la pastille cochée règlent la
   // quantité (0,5 · 1 · 1,5 · 2…). `valeurs` est modifié en place : { moment: quantité }.
-  function medPuces(conteneur, valeurs, apres) {
+  function medPuces(conteneur, valeurs, apres, moments = MED_POSOLOGIES, libelleApres = false) {
     const pastilles = {};
     const peindre = () => {
-      for (const [cle, libelle] of MED_POSOLOGIES) {
+      for (const [cle] of moments) {
         const { cadre, moins, centre, plus, nom } = pastilles[cle];
         const actif = cle in valeurs;
         cadre.classList.toggle("on", actif);
         centre.setAttribute("aria-pressed", actif ? "true" : "false");
-        centre.textContent = actif && valeurs[cle] ? valeurs[cle] + " " + nom : nom;
+        centre.textContent = actif && valeurs[cle] ? (libelleApres ? nom + " : " + valeurs[cle] : valeurs[cle] + " " + nom) : nom;
         moins.hidden = plus.hidden = !actif || cle === "besoin";
       }
     };
@@ -6674,7 +6729,7 @@ function FeuillePilulier() {
       peindre();
       if (apres) apres();
     };
-    for (const [cle, libelle] of MED_POSOLOGIES) {
+    for (const [cle, libelle] of moments) {
       const cadre = document.createElement("div");
       cadre.className = "med-pastille";
       const moins = medBouton("med-pm", cadre);
@@ -7191,10 +7246,16 @@ function FeuillePilulier() {
   }
 
   function medFeuillePdf(champs) {
-    const { lignes, hors } = FEUILLE.repartir(champs.meds);
+    const cols = medFeuilleColonnes(champs);
+    const meds = champs.meds.filter((m) => m.nom.trim()).map((m) => Object.assign({}, m, { nom: m.nom.split(/\s+/).filter(Boolean).join(" ") }));
+    const { lignes, hors } = FEUILLE.repartir(meds, cols);
     return FEUILLE.feuille({ patient: champs.patient.value.trim().toUpperCase(),
-      infos: champs.infos.value.split("\n").map((x) => x.trim()).filter(Boolean), lignes, hors, remarque: champs.remarque.value.trim(),
-      edition: "Établi le " + new Date().toLocaleDateString("fr-FR") + " • à vérifier avec l'ordonnance" });
+      infos: champs.infos.value.split("\n").map((x) => x.trim()).filter(Boolean), colonnes: cols, lignes, hors,
+      remarque: champs.remarque.value.trim(), edition: champs.edition.value.trim() });
+  }
+
+  function medFeuilleColonnes(champs) {
+    return FEUILLE.colonnesDepuisLibelles(FEUILLE.lireColonnes(champs.colonnes.value));
   }
 
   function medFeuilleNom(champs) {
@@ -7206,7 +7267,7 @@ function FeuillePilulier() {
 
   // mode : "partager" (feuille de partage : imprimer, enregistrer…), "ouvrir" (lecteur PDF du navigateur), "telecharger"
   async function medFeuilleSortir(champs, mode) {
-    if (!medFeuilleMedicaments().length) { medEls.statut.textContent = "Cochez au moins un médicament pour la feuille."; return; }
+    if (!champs.meds.some((m) => m.nom.trim())) { medEls.statut.textContent = "Aucun médicament sur la feuille : ajoutez-en un."; return; }
     const nom = medFeuilleNom(champs);
     const blob = new Blob([medFeuillePdf(champs)], { type: "application/pdf" });
     medEls.statut.classList.remove("err");
@@ -7235,6 +7296,8 @@ function FeuillePilulier() {
     setTimeout(() => URL.revokeObjectURL(url), 120000);
   }
 
+  // La feuille : TOUT y est modifiable (patient, en-tête, colonnes — matin/midi/soir/coucher ou des heures —, lignes,
+  // quantités, notes, remarques, pied de page). Ce qui est réglé ici ne change que la feuille, jamais les étiquettes.
   function medFeuilleSection(parent) {
     const carte = document.createElement("div");
     carte.className = "med-carte med-feuille";
@@ -7244,39 +7307,8 @@ function FeuillePilulier() {
     carte.appendChild(titre);
     const aide = document.createElement("div");
     aide.className = "hint";
-    aide.textContent = "Ajustez ci-dessous les moments de prise de la feuille (les étiquettes ne changent pas) : − et + règlent la quantité.";
+    aide.textContent = "Tout est modifiable ici sans changer les étiquettes. Colonnes : « MATIN, MIDI… » ou des heures (« 7 h, 10 h, 13 h… »). Les quantités restent à leur place quand on change les colonnes : vérifiez-les ensuite.";
     carte.appendChild(aide);
-    const tableau = document.createElement("div");
-    const champs = { meds: [] };
-    // copie des cartes cochées au moment où on (re)prend ; les réglages faits ici ne changent QUE la feuille
-    const reprendre = () => {
-      tableau.textContent = "";
-      champs.meds = medFeuilleMedicaments();
-      champs.meds.forEach((m) => {
-        const ligne = document.createElement("div");
-        ligne.className = "med-feuille-ligne";
-        const nom = document.createElement("div");
-        nom.className = "med-feuille-nom";
-        nom.textContent = m.nom;
-        const puces = document.createElement("div");
-        puces.className = "med-puces";
-        medPuces(puces, m.poso, null);
-        const lab = document.createElement("label");
-        lab.className = "med-feuille-pil";
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        cb.checked = !!m.pilulier;
-        cb.addEventListener("change", () => { m.pilulier = cb.checked; });
-        lab.append(cb, " Au pilulier");
-        ligne.append(nom, puces, lab);
-        tableau.appendChild(ligne);
-      });
-    };
-    carte.appendChild(tableau);
-    const relire = medBouton("secondary", carte);
-    relire.textContent = "↻ Reprendre les quantités des cartes";
-    relire.addEventListener("click", reprendre);
-    reprendre();
     let patient = "", infos = "";
     if (typeof ORDO !== "undefined") {
       try {
@@ -7286,6 +7318,7 @@ function FeuillePilulier() {
         infos = [d ? `Ordonnance du ${d}` : "", p].filter(Boolean).join(" • ");
       } catch (e) { /* tout est modifiable ci-dessous */ }
     }
+    const champs = { meds: [] };
     const champ = (libelle, element, valeur) => {
       const l = document.createElement("label");
       l.className = "med-etiq";
@@ -7297,8 +7330,91 @@ function FeuillePilulier() {
     };
     champs.patient = champ("Patient", document.createElement("input"), patient);
     champs.infos = champ("En-tête (ordonnance, prescripteur…)", document.createElement("input"), infos);
+    champs.colonnes = champ("Colonnes (séparées par des virgules)", document.createElement("input"), FEUILLE.PRESET_MOMENTS.join(", "));
+    const presets = document.createElement("div");
+    presets.className = "med-feuille-boutons";
+    for (const [texte, liste] of [["MATIN · MIDI · SOIR · COUCHER", FEUILLE.PRESET_MOMENTS], ["Toutes les 3 h", FEUILLE.PRESET_3H]]) {
+      const b = medBouton("secondary", presets);
+      b.textContent = texte;
+      b.addEventListener("click", () => { champs.colonnes.value = liste.join(", "); reconstruire(); });
+    }
+    carte.appendChild(presets);
+    const tableau = document.createElement("div");
+    carte.appendChild(tableau);
+
+    const entree = (parentEl, m, cle, placeholder, gras) => {
+      const i = document.createElement("input");
+      i.className = "med-precision" + (gras ? " med-gras" : "");
+      i.placeholder = placeholder;
+      i.value = m[cle] || "";
+      i.addEventListener("input", () => { m[cle] = i.value; });
+      parentEl.appendChild(i);
+      return i;
+    };
+    function reconstruire() {
+      tableau.textContent = "";
+      const cols = medFeuilleColonnes(champs);
+      const moments = cols.map((c) => [c.cle, c.libelle]).concat([["besoin", "SI BESOIN"]]);
+      for (const m of champs.meds) {
+        const ligne = document.createElement("div");
+        ligne.className = "med-feuille-ligne";
+        entree(ligne, m, "nom", "Nom du médicament", true);
+        entree(ligne, m, "detail", "Détail (molécule, forme…)", false);
+        const puces = document.createElement("div");
+        puces.className = "med-puces";
+        medPuces(puces, m.poso, () => { if (!m.pilulier && m.texte === null) reconstruire(); }, moments, true);
+        ligne.appendChild(puces);
+        const actions = document.createElement("div");
+        actions.className = "med-feuille-actions";
+        const action = (texte, f) => { const b = medBouton("secondary", actions); b.textContent = texte; b.addEventListener("click", f); };
+        action("Toutes les prises", () => {
+          const q = cols.map((c) => m.poso[c.cle]).find(Boolean) || "1";
+          cols.forEach((c) => { m.poso[c.cle] = q; });
+          reconstruire();
+        });
+        action("Vider", () => { cols.forEach((c) => { delete m.poso[c.cle]; }); reconstruire(); });
+        action("✕ Retirer", () => { champs.meds.splice(champs.meds.indexOf(m), 1); reconstruire(); });
+        ligne.appendChild(actions);
+        const lab = document.createElement("label");
+        lab.className = "med-feuille-pil";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = !!m.pilulier;
+        cb.addEventListener("change", () => { m.pilulier = cb.checked; reconstruire(); });
+        lab.append(cb, " Au pilulier");
+        ligne.appendChild(lab);
+        if (m.pilulier) {
+          entree(ligne, m, "precision", "Note (ajoutée sous le nom)", false);
+        } else {
+          const i = document.createElement("input");
+          i.className = "med-precision";
+          i.placeholder = "Texte imprimé sous « Hors pilulier »";
+          i.value = FEUILLE.texteHors(m, cols);
+          i.addEventListener("input", () => { m.texte = i.value; });
+          ligne.appendChild(i);
+        }
+        tableau.appendChild(ligne);
+      }
+    }
+    // copie des cartes cochées ; les réglages faits ici ne changent QUE la feuille
+    const reprendre = () => { champs.meds = FEUILLE.modeleFeuille(medFeuilleMedicaments()); reconstruire(); };
+    let delai = null;
+    champs.colonnes.addEventListener("input", () => { clearTimeout(delai); delai = setTimeout(reconstruire, 450); });
+    const ajout = medBouton("secondary", carte);
+    ajout.textContent = "➕ Ajouter un médicament";
+    ajout.addEventListener("click", () => {
+      champs.meds.push({ nom: "", detail: "", precision: "", pilulier: true, texte: null, poso: {} });
+      reconstruire();
+      const noms = tableau.querySelectorAll(".med-gras");
+      if (noms.length) noms[noms.length - 1].focus();
+    });
+    const relire = medBouton("secondary", carte);
+    relire.textContent = "↻ Reprendre les médicaments des cartes";
+    relire.addEventListener("click", reprendre);
     champs.remarque = champ("Remarques (imprimées en bas de la feuille)", document.createElement("textarea"), "");
     champs.remarque.rows = 3;
+    champs.edition = champ("Pied de page", document.createElement("input"),
+      "Établi le " + new Date().toLocaleDateString("fr-FR") + " • à vérifier avec l'ordonnance");
     const boutons = document.createElement("div");
     boutons.className = "med-feuille-boutons";
     const peutPartager = !!(navigator.canShare && navigator.canShare({ files: [new File(["x"], "a.pdf", { type: "application/pdf" })] }));
@@ -7311,6 +7427,7 @@ function FeuillePilulier() {
     ajouter("👁 Ouvrir", peutPartager ? "secondary" : "btn-medic", "ouvrir");
     ajouter("💾 Télécharger", "secondary", "telecharger");
     carte.appendChild(boutons);
+    reprendre();
     parent.appendChild(carte);
   }
 
