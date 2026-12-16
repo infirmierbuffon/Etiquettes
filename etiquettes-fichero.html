@@ -532,6 +532,10 @@
   .med-feuille textarea.med-precision { font-family: inherit; resize: vertical; }
   .med-feuille-boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
   .med-feuille-boutons button { flex: 1 1 auto; margin: 0; padding: 12px 14px; font-size: 16px; border-radius: 12px; }
+  .med-choix-poso { display: flex; gap: 8px; margin: 0 0 6px; }
+  button.med-choix { flex: 1 1 0; margin: 0; padding: 11px 8px; font-size: 15px; font-weight: 700; background: #fff; color: var(--accent-medic);
+    border: 2px solid var(--accent-medic); border-radius: 12px; }
+  button.med-choix.on { background: var(--accent-medic); color: #fff; }
   .med-ordo-btn { margin-top: 14px; }
   .med-carte { background: #fff; border: 1px solid #d9dee7; border-radius: 14px; padding: 10px 12px; margin: 10px 0; }
   .med-carte-l1 { display: flex; align-items: center; gap: 8px; }
@@ -5967,7 +5971,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "75d6933762";
+  const VERSION_PAGE = "3a663007da";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
@@ -6993,6 +6997,9 @@ function FeuillePilulier() {
   const MED_ORDO = MedicOrdo(MED);
   const FEUILLE = FeuillePilulier();
   let medOrdoLignes = [];
+  const MED_ORDO_POSO_KEY = "fichero_medic_ordo_poso_v1";
+  // Étiquettes de l'ordonnance : avec ou sans la posologie (mémorisé). La feuille de piluliers garde toujours les moments de prise.
+  function medOrdoAvecPoso() { try { return localStorage.getItem(MED_ORDO_POSO_KEY) !== "0"; } catch (e) { return true; } }
   let medOrdoCartes = [];
 
   function medOrdoOuvrir(ouvert) {
@@ -7003,7 +7010,8 @@ function FeuillePilulier() {
   }
 
   function medOrdoCanvas(c) {
-    return composeMedicamentCanvas(c.champ.value.trim(), medTextePosologie(c.cochees, c.precision.value), MED.secondaire(c.item.ligne, c.item.variante));
+    return composeMedicamentCanvas(c.champ.value.trim(), medOrdoAvecPoso() ? medTextePosologie(c.cochees, c.precision.value) : "",
+      MED.secondaire(c.item.ligne, c.item.variante));
   }
 
   function medOrdoApercu(c) {
@@ -7128,6 +7136,25 @@ function FeuillePilulier() {
       h.className = "hint";
       h.textContent = "Vérifiez, corrigez si besoin, puis imprimez.";
       liste.appendChild(h);
+      const choix = document.createElement("div");
+      choix.className = "med-choix-poso";
+      const rendu = [];
+      for (const [valeur, texte] of [[true, "Avec la posologie"], [false, "Sans la posologie"]]) {
+        const b = medBouton("med-choix", choix);
+        b.textContent = texte;
+        b.setAttribute("aria-pressed", "false");
+        b.addEventListener("click", () => {
+          try { localStorage.setItem(MED_ORDO_POSO_KEY, valeur ? "1" : "0"); } catch (e) { /* ignore */ }
+          rendu.forEach(([bouton, v]) => { bouton.classList.toggle("on", v === valeur); bouton.setAttribute("aria-pressed", v === valeur ? "true" : "false"); });
+          medOrdoCartes.forEach(medOrdoApercu);
+        });
+        rendu.push([b, valeur]);
+      }
+      rendu.forEach(([bouton, v]) => { bouton.classList.toggle("on", v === medOrdoAvecPoso()); bouton.setAttribute("aria-pressed", v === medOrdoAvecPoso() ? "true" : "false"); });
+      const lib = document.createElement("div");
+      lib.className = "med-etiq";
+      lib.textContent = "Sur les étiquettes (nom et dosage toujours imprimés) :";
+      liste.append(lib, choix);
     }
     for (const item of lecture.items) medOrdoCartes.push(medOrdoCarte(liste, item));
     if (n) {
