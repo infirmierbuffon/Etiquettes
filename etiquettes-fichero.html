@@ -527,6 +527,8 @@
   button.med-pm[hidden] { display: none; }
   .med-pastille.on { background: var(--accent-medic); }
   .med-pastille.on button.med-puce { color: #fff; }
+  input.med-precision { width: 100%; box-sizing: border-box; margin: 0 0 12px; font-size: 16px; }
+  .med-carte input.med-precision { margin: 0 0 8px; font-size: 15px; }
   .med-ordo-btn { margin-top: 14px; }
   .med-carte { background: #fff; border: 1px solid #d9dee7; border-radius: 14px; padding: 10px 12px; margin: 10px 0; }
   .med-carte-l1 { display: flex; align-items: center; gap: 8px; }
@@ -5962,7 +5964,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "d4b23151b5";
+  const VERSION_PAGE = "bdfd0b5f6b";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
@@ -6378,9 +6380,11 @@ const SERIE = (function () {
   let medCat = "C";
 
   // Posologie -> « 1 MATIN - 0,5 SOIR » (dans l'ordre de la journée) ; « SI BESOIN » n'a pas de quantité.
-  function medTextePosologie(poso) {
-    return MED_POSOLOGIES.filter(([k]) => k in poso)
+  // `precision` : texte libre ajouté à la suite (« (NAUSÉES) » -> « SI BESOIN (NAUSÉES) »).
+  function medTextePosologie(poso, precision) {
+    const texte = MED_POSOLOGIES.filter(([k]) => k in poso)
       .map(([k, libelle]) => (poso[k] && k !== "besoin" ? poso[k] + " " : "") + libelle).join(" - ");
+    return [texte, (precision || "").split(/\s+/).filter(Boolean).join(" ")].filter(Boolean).join(" ");
   }
 
   function medValeurQte(q) { const v = parseFloat(String(q).replace(",", ".")); return Number.isNaN(v) ? 1 : v; }
@@ -6661,6 +6665,7 @@ const SERIE = (function () {
       <input type="text" id="medTexte" class="med-texte" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
       <div class="med-etiq">Posologie</div>
       <div class="med-puces" id="medPuces"></div>
+      <input type="text" id="medPrecision" class="med-precision" placeholder="Précision (ex. (NAUSÉES), pendant le repas)" autocomplete="off" spellcheck="false" enterkeyhint="go">
       <div class="preview-wrap"><canvas id="medApercu" class="preview-canvas" width="400" height="96"></canvas></div>
       <div class="med-bas">
         <button id="medImprimer" class="btn-medic med-imprimer" type="button">🖨️ Imprimer l'étiquette</button>
@@ -6672,13 +6677,15 @@ const SERIE = (function () {
     champ.addEventListener("input", medApercu);
     champ.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); medImprimer(); } });
     medPuces($("medPuces"), medCochees, medApercu);
+    $("medPrecision").addEventListener("input", medApercu);
+    $("medPrecision").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); medImprimer(); } });
     $("medImprimer").addEventListener("click", medImprimer);
     $("medAutreDosage").addEventListener("click", () => medChoisirMedicament(medMedicament, medCat));
     medApercu();
   }
 
   function medCanvas() {
-    return composeMedicamentCanvas($("medTexte").value.trim(), medTextePosologie(medCochees),
+    return composeMedicamentCanvas($("medTexte").value.trim(), medTextePosologie(medCochees, $("medPrecision").value),
       medMedicament ? MED.secondaire(medMedicament, medVariante) : "");
   }
 
@@ -6693,7 +6700,7 @@ const SERIE = (function () {
     const champ = $("medTexte");
     if (medEtat !== "etiquette" || !champ || !champ.value.trim()) return;
     const texte = champ.value.trim();
-    const poso = medTextePosologie(medCochees);
+    const poso = medTextePosologie(medCochees, $("medPrecision").value);
     const copies = clampInt($("medCopies").value, 1, 30, 1);
     const canvas = medCanvas();
     const resume = texte + (poso ? ` — ${poso}` : "");
@@ -6744,7 +6751,7 @@ const SERIE = (function () {
   }
 
   function medOrdoCanvas(c) {
-    return composeMedicamentCanvas(c.champ.value.trim(), medTextePosologie(c.cochees), MED.secondaire(c.item.ligne, c.item.variante));
+    return composeMedicamentCanvas(c.champ.value.trim(), medTextePosologie(c.cochees, c.precision.value), MED.secondaire(c.item.ligne, c.item.variante));
   }
 
   function medOrdoApercu(c) {
@@ -6811,7 +6818,15 @@ const SERIE = (function () {
     const puces = document.createElement("div");
     puces.className = "med-puces";
     medPuces(puces, c.cochees, () => medOrdoApercu(c));
+    c.precision = document.createElement("input");
+    c.precision.type = "text";
+    c.precision.className = "med-precision";
+    c.precision.placeholder = "Précision (ex. (NAUSÉES))";
+    c.precision.autocomplete = "off";
+    c.precision.spellcheck = false;
+    c.precision.addEventListener("input", () => medOrdoApercu(c));
     carte.appendChild(puces);
+    carte.appendChild(c.precision);
     const wrap = document.createElement("div");
     wrap.className = "preview-wrap";
     c.canvas = document.createElement("canvas");
