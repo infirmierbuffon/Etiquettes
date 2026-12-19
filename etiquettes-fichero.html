@@ -560,6 +560,11 @@
   .med-carte button.med-puce { padding: 8px 10px; font-size: 14px; }
   .med-carte button.med-pm { min-width: 38px; font-size: 20px; }
   .med-doute { color: #b45309; font-size: 13px; font-weight: 700; margin-top: 4px; }
+  .med-manque { color: #b3261e; font-size: 15px; margin: 6px 0; }
+  button.med-ajouter { width: 100%; margin: 4px 0 8px; padding: 13px; font-size: 16px; }
+  .med-carte > button.secondary { width: 100%; margin: 6px 0 0; }
+  .med-ignoree { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #6b7280; margin: 3px 0; }
+  .med-ignoree button { flex: 0 0 auto; min-width: 0; margin: 0; padding: 4px 9px; font-size: 14px; }
   .med-bas { display: flex; align-items: center; gap: 8px; margin: 12px 0 10px; }
   button.med-imprimer { flex: 1 1 auto; padding: 16px 14px; font-size: 18px; border-radius: 12px; }
   .med-fois { font-size: 18px; color: #6b7280; }
@@ -4890,24 +4895,47 @@ const OrdoLecture = (function (T) {
     }
     return out;
   }
+  // Identité écrite en abrégé (hôpital) : « N. Ut. : », « Pr. 1 : » (à ne pas prendre pour « Pr »).
+  const ABREGES = [[/^\s*N\.\s*Ut\.\s*:/i, "Nom :"], [/^\s*N\.\s*Nais\.\s*:/i, "Nom de naissance :"], [/^\s*Pr\.\s*(?:Ut\.|1)\s*:/i, "Prénom :"]];
+  const developper = (lignes) => lignes.map((l) => ABREGES.reduce((x, [motif, clair]) => x.replace(motif, clair), l));
+
+  // Date annoncée (« Ordonnance du … », « Fait le … », « Édité le … »), sinon la plus récente hors dates de prise.
   function dateOrdonnance(lignes) {
     const ici = aujourdHui();
     const c = dates(lignes).filter(([d, l]) => d <= ici && Math.round((ici - d) / 86400000) <= 550
-      && !/\bnee?\b|naissance|\bddn\b/.test(norm(l))).map(([d]) => d);
-    return c.length ? fr(c.reduce((a, b) => (b > a ? b : a))) : "";
+      && !/\bnee?\b|naissance|\bddn\b/.test(norm(l))).map(([d, l]) => [d, norm(l)]);
+    const recente = (liste) => fr(liste.reduce((a, b) => (b > a ? b : a)));
+    for (const motif of [/\b(?:ordonnance|prescription) (?:du|etablie le|faite le)\b/, /\b(?:fait|prescrit|prescrite|redige|redigee|etabli|etablie) le\b/, /\b(?:edite|imprime|signe) le\b/]) {
+      const choisies = c.filter(([, l]) => motif.test(l)).map(([d]) => d);
+      if (choisies.length) return recente(choisies);
+    }
+    let liste = c.filter(([, l]) => !/\bdu \d+ \d+ \d+ au \d/.test(l)).map(([d]) => d);
+    if (!liste.length) liste = c.map(([d]) => d);
+    return liste.length ? recente(liste) : "";
   }
   // « Dr NOM Prénom » d'après la première ligne à titre (Dr, Docteur, Pr…). `exclure` : noms de famille qui ne peuvent
-  // pas être ceux du prescripteur (celui du patient) ; le nom s'arrête avant une civilité.
+  // pas être ceux du prescripteur (celui du patient) ; le nom s'arrête avant une civilité. Si le même médecin revient,
+  // l'orthographe la plus fréquente est gardée.
   function prescripteur(lignes, exclure) {
     exclure = exclure || [];
-    for (const ligne of lignes) {
+    const trouves = [];
+    for (const ligne of developper(lignes)) {
       const m = rx("⟨(docteur|dr|professeur|pr)⟩\\.?\\s*(.+)", "iu").exec(ligne);
       if (!m) continue;
       let nom = m[2].split(rx("\\s+[-–—|]\\s+|\\s{3,}|,|⟨RPPS⟩|⟨médecin⟩", "iu"))[0].replace(/^[ .:]+|[ .:]+$/g, "");
       nom = nom.split(rx("\\s+(?:madame|mademoiselle|monsieur|mme|mlle|mr)(?![\\p{L}\\p{N}_])", "iu"))[0].replace(/^[ .:]+|[ .:]+$/g, "");
-      if (nom.length >= 2 && !exclure.some((x) => x && contient(cle(nom), x))) return `${m[1].toLowerCase().startsWith("p") ? "Pr" : "Dr"} ${nom}`.slice(0, 34);
+      if (nom.length >= 2 && !exclure.some((x) => x && contient(cle(nom), x))) trouves.push([m[1].toLowerCase().startsWith("p") ? "Pr" : "Dr", nom]);
     }
-    return "";
+    if (!trouves.length) return "";
+    let [titre, nom] = trouves[0];
+    const famille = nom.split(/\s+/).filter((w) => w.length > 2 && w === w.toUpperCase());
+    if (famille.length) {
+      const reference = norm(famille[famille.length - 1]);
+      const memes = trouves.map((t) => t[1]).filter((n) => norm(n).split(" ").includes(reference));
+      const comptes = memes.map((n) => memes.filter((x) => norm(x) === norm(n)).length);
+      nom = memes[comptes.indexOf(Math.max(...comptes))];
+    }
+    return `${titre} ${nom}`.slice(0, 34);
   }
   const aJeun = (lignes) => lignes.some((l) => /\ba jeun\b/.test(norm(l)));
 
@@ -4972,6 +5000,7 @@ const OrdoLecture = (function (T) {
   }
   function extraireIdentite(lignes, prenoms) {
     prenoms = prenoms || new Set();
+    lignes = developper(lignes);
     const f = { civilite: "", nom: "", prenom: "", nom_naissance: "", ddn: "", sexe: "", adresse: "", codepostal: "",
       commune: "", telephone: "", email: "", nir: "" };
     let ligneNom = null;
@@ -5016,6 +5045,8 @@ const OrdoLecture = (function (T) {
     f.nom = f.nom.toUpperCase();   // NOM en majuscules, Prénom en minuscules (initiale en majuscule)
     f.prenom = f.prenom.split(/\s+/).filter(Boolean).map((w) => w.split("-").map(capitaliser).join("-")).join(" ");
     f.nir = lireNir(lignes);
+    const sexe = lignes.map((l) => /\bsexe\s*:?\s*(masculin|feminin|féminin)/i.exec(l)).find(Boolean);
+    if (sexe && !f.civilite) f.civilite = sexe[1].toLowerCase().startsWith("m") ? "M" : "Mme";
     if (f.civilite) f.sexe = f.civilite === "M" ? "H" : "F";
     else if (f.nir) { f.sexe = f.nir[0] === "1" ? "H" : "F"; f.civilite = f.sexe === "H" ? "M" : "Mme"; }
     if (ligneNom !== null) {
@@ -5037,6 +5068,7 @@ const OrdoLecture = (function (T) {
 
   // Qui est le patient, qui est le prescripteur (voir identifier() dans ordonnance.py).
   function identifier(lignes, patients) {
+    lignes = developper(lignes);
     const prenoms = new Set(patients.map((p) => norm(p.prenom || "")).filter(Boolean));
     const corps = lignes.filter((l) => !MEDECIN.test(l));
     let res = trouverPatients(corps, patients);
@@ -6020,7 +6052,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "81b4a4cbc4";
+  const VERSION_PAGE = "b5a8b47589";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
@@ -6151,6 +6183,8 @@ const SERIE = (function () {
     const RE_PUCE = /^\s*(?:\d{1,2}\s*[).\-:]\s+|[-•*·●▪►>]+\s*)/;
 
     const cle = (t) => MED.cle(t);
+    const RE_COLLE = /(\d)\s*[-–_·.]\s*(mg|µg|mcg|g)(?![a-zµ\u00e0-\u00ff])/gi;
+    const SELS = new Set(("base de d chlorhydrate dichlorhydrate sulfate besilate maleate mesilate tartrate fumarate hemifumarate succinate acetate citrate bromhydrate hydrochloride tosilate sodique potassique calcique arginine anhydre monohydrate monohydratee dihydrate dihydratee trihydrate hemihydrate hydrate").split(" "));
     const paires = (texte) => texte.replace(RE_PAIRE, (m, a, b, u) => `${a} ${u} / ${b} ${u}`);
 
     // Les dosages écrits (mg, g, µg, UI) ramenés à une même unité : « 5/80 mg » -> [5, 80]. Seule la 1re série compte.
@@ -6183,7 +6217,7 @@ const SERIE = (function () {
       const candidats = MED.rechercher(prepare, premier, 400, usage);
       let exacts = candidats.filter((l) => cle(l[0]).split(" ")[0] === premier);
       if (!exacts.length && premier.length >= 6) exacts = candidats.filter((l) => cle(l[0]).split(" ")[0].startsWith(premier));
-      if (!exacts.length) return null;
+      if (!exacts.length) return parMolecule(texte, mots, prepare, usage);
       const motsCommuns = (ligne) => {
         const nom = cle(ligne[0]).split(" ");
         let n = 0;
@@ -6197,6 +6231,24 @@ const SERIE = (function () {
       for (const l of exacts) if (motsCommuns(l) > motsCommuns(meilleur)) meilleur = l;
       const n = motsCommuns(meilleur);
       return n === cle(meilleur[0]).split(" ").length || n >= 1 ? meilleur : null;
+    }
+
+    // L'ordonnance écrit la molécule alors que la liste n'a que le nom de la boîte : on retrouve par la molécule.
+    function parMolecule(texte, mots, prepare, usage) {
+      const premier = mots[0];
+      const marque = /\(([^()]{3,40})\)/.exec(texte);
+      RE_DOSE.lastIndex = 0;
+      const aDose = texte.match(RE_DOSE) !== null;
+      if (premier.length < 6 || !(marque || aDose)) return null;
+      const candidats = MED.rechercher(prepare, premier, 400, usage).filter((l) => {
+        const molecule = cle(l[1] || "").split(" ").filter((m) => m && !SELS.has(m));
+        return l[1] && !l[1].includes(",") && molecule.includes(premier) && molecule.every((m) => mots.includes(m));
+      });
+      if (!candidats.length) return null;
+      if (marque) for (const l of candidats) if (cle(l[0]) === cle(marque[1])) return l;
+      const voulu = nombres(texte);
+      const avec = candidats.filter((l) => voulu.length && l[2].some((v) => egales(nombres(v[0]), voulu)));
+      return (avec.length ? avec : candidats)[0];
     }
 
     // ---- forme, dosage ----
@@ -6363,7 +6415,8 @@ const SERIE = (function () {
           if (intervalle >= 12) poser("matin", "soir");
           else if (intervalle >= 7) poser("matin", "midi", "soir");
           else poser("matin", "midi", "soir", "coucher");
-        } else if (/par jour|\/ ?jour|\/ ?j\b|quotidien|journalier/.test(t)) {
+        } else if (/par jour|\/ ?jour|\/ ?j\b|quotidien|journalier/.test(t)
+            && !/si besoin|au besoin|si necessaire|a la demande|prn|si douleur|si fievre|en cas de/.test(t)) {
           poser("matin");
           doutes.push("1 prise par jour : « matin » supposé");
         }
@@ -6382,12 +6435,42 @@ const SERIE = (function () {
       return mots.length > 0 && !MOTS_NON_MEDICAMENT.has(mots[0]) && mots[0].length >= 3 && new RegExp(RE_DOSE.source, "i").test(texte);
     }
 
-    function lireMedicaments(lignes, prepare, usage = {}, dejaParNom = {}) {
+    const majuscule = (t) => t.slice(0, 1).toUpperCase() + t.slice(1);
+
+    // L'autre nom (entre parenthèses) : la molécule pour une boîte de marque, le nom de la boîte pour une molécule ;
+    // à défaut, le nom écrit entre parenthèses sur l'ordonnance.
+    function autreNom(ligne, variante, source = "") {
+      const sec = MED.secondaire(ligne, variante).replace(/\s*\([^)]*(?:\bde|d['’])\)/g, "");
+      if (sec) return majuscule(sec);
+      const m = /\(([A-ZÀ-Ü][A-ZÀ-Ü\- ]{2,30})\)/.exec(source);
+      return m && cle(m[1]) !== cle(ligne[0]) ? majuscule(m[1].trim().toLowerCase()) : "";
+    }
+
+    const sansAccents = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const espaces = (t) => t.split(/\s+/).filter(Boolean).join(" ");
+
+    // « Du 16/12/2026 au 14/01/2027 » -> ["2026-12-16", "2027-01-14"]
+    function periode(texte) {
+      const m = /\bdu (\d{1,2})\/(\d{1,2})\/(\d{4}) au (\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(sansAccents(espaces(texte)));
+      if (!m) return null;
+      const iso = (j, mo, a) => `${a}-${mo.padStart(2, "0")}-${j.padStart(2, "0")}`;
+      return [iso(m[1], m[2], m[3]), iso(m[4], m[5], m[6])];
+    }
+
+    const fr = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+    function aujourdhuiIso() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function lireMedicaments(lignes, prepare, usage = {}, dejaParNom = {}, aujourdhui = aujourdhuiIso()) {
       const blocs = [];
       const ignorees = [];
       for (const brute of lignes) {
-        const texte = brute.split(/\s+/).filter(Boolean).join(" ");
+        const texte = espaces(brute).replace(RE_COLLE, "$1 $2");
         if (!texte) continue;
+        if (/^(cette ordonnance|docteur\b|dr\b|edite le|page \d)/.test(cle(texte))) { ignorees.push(texte); blocs.push(null); continue; } // pied
         const ligne = trouverMedicament(texte, prepare, usage);
         if (ligne) blocs.push({ source: texte, ligne, suite: [] });
         else if (ressembleAUnMedicament(texte)) { ignorees.push(texte); blocs.push(null); } // nom inconnu + dosage : pas avalé par la ligne d'avant
@@ -6400,13 +6483,28 @@ const SERIE = (function () {
         const reste = m ? b.source.slice(m.index + m[0].length) : b.source;
         const lu = lirePosologie([reste].concat(b.suite).join(" "));
         const doutesPoso = Object.keys(lu.poso).length ? lu.doutes : ["posologie non lue : à cocher"];
-        return { source: [b.source].concat(b.suite).join(" "), ligne: b.ligne, variante, texte: MED.etiquetteTexte(b.ligne[0], dose),
-          molecule: MED.secondaire(b.ligne, variante), poso: lu.poso, doutes: doutes.concat(doutesPoso) };
+        const source = [b.source].concat(b.suite).join(" ");
+        const prise = /\bde (\d) a (\d) [a-z]+ par jour/.exec(sansAccents(source));
+        return { source, ligne: b.ligne, variante, texte: MED.etiquetteTexte(b.ligne[0], dose),
+          molecule: MED.secondaire(b.ligne, variante), poso: lu.poso, autre: autreNom(b.ligne, variante, b.source),
+          periode: periode(source), coche: true, precision: prise ? `${prise[1]} à ${prise[2]} par jour` : "",
+          doutes: doutes.concat(doutesPoso) };
       });
-      return { items, ignorees };
+      // Une prise terminée alors que le reste du traitement continue (ex. « un seul jour ») : décochée d'office.
+      const terminees = items.map((i) => !!i.periode && i.periode[1] < aujourdhui);
+      items.forEach((item, k) => {
+        if (terminees[k]) {
+          item.coche = terminees.every(Boolean);
+          item.doutes.unshift(`prise terminée depuis le ${fr(item.periode[1])}` + (item.coche ? "" : " : décochée, à vérifier"));
+        } else if (item.periode && item.periode[0] === item.periode[1]) {
+          item.doutes.unshift(`un seul jour (le ${fr(item.periode[0])}) : à décocher si déjà donnée`);
+        }
+      });
+      const annonce = /contient (\d{1,2}) prescriptions?/.exec(sansAccents(lignes.join(" ")));
+      return { items, ignorees, annonce: annonce ? parseInt(annonce[1], 10) : 0 };
     }
 
-    return { lireMedicaments, lirePosologie, nombres };
+    return { lireMedicaments, lirePosologie, nombres, autreNom };
   }
 // Feuille A4 « repère de préparation » des piluliers : une ligne par médicament, une colonne par moment (matin, midi,
 // soir, coucher) avec la quantité de chaque case. Écrit un PDF vectoriel (Helvetica standard, aucune bibliothèque).
@@ -7055,6 +7153,8 @@ function FeuillePilulier() {
       <div class="med-etiq">Posologie</div>
       <div class="med-puces" id="medPuces"></div>
       <input type="text" id="medPrecision" class="med-precision" placeholder="Précision (ex. (NAUSÉES), pendant le repas)" autocomplete="off" spellcheck="false" enterkeyhint="go">
+      <label for="medAutre" class="med-etiq">Autre nom (molécule ou boîte)</label>
+      <input type="text" id="medAutre" class="med-precision" autocomplete="off" spellcheck="false" enterkeyhint="go">
       <div class="preview-wrap"><canvas id="medApercu" class="preview-canvas" width="400" height="96"></canvas></div>
       <div class="med-bas">
         <button id="medImprimer" class="btn-medic med-imprimer" type="button">🖨️ Imprimer l'étiquette</button>
@@ -7068,6 +7168,9 @@ function FeuillePilulier() {
     medPuces($("medPuces"), medCochees, medApercu);
     $("medPrecision").addEventListener("input", medApercu);
     $("medPrecision").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); medImprimer(); } });
+    $("medAutre").value = MED_ORDO.autreNom(medMedicament, variante);
+    $("medAutre").addEventListener("input", medApercu);
+    $("medAutre").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); medImprimer(); } });
     $("medImprimer").addEventListener("click", medImprimer);
     $("medAutreDosage").addEventListener("click", () => medChoisirMedicament(medMedicament, medCat));
     medApercu();
@@ -7075,7 +7178,7 @@ function FeuillePilulier() {
 
   function medCanvas() {
     return composeMedicamentCanvas($("medTexte").value.trim(), medTextePosologie(medCochees, $("medPrecision").value),
-      medMedicament ? MED.secondaire(medMedicament, medVariante) : "");
+      medMedicament ? $("medAutre").value.split(/\s+/).filter(Boolean).join(" ") : "");
   }
 
   function medApercu() {
@@ -7135,6 +7238,8 @@ function FeuillePilulier() {
   let medOrdoIdent = null;      // patient et prescripteur reconnus (ORDO.identifier)
   let medOrdoPatient = null;    // fiche du répertoire liée à l'ordonnance
   let medOrdoSurPatient = null; // la feuille de piluliers s'y abonne : elle reprend la fiche choisie
+  let medOrdoNomSaisi = "";     // nom tapé à la main quand aucune fiche ne correspond
+  let medOrdoSurAjout = null;   // la feuille de piluliers s'y abonne aussi : médicament ajouté à la main
   const MED_ORDO_POSO_KEY = "fichero_medic_ordo_poso_v1";
   // Étiquettes de l'ordonnance : avec ou sans la posologie (mémorisé). La feuille de piluliers garde toujours les moments de prise.
   function medOrdoAvecPoso() { try { return localStorage.getItem(MED_ORDO_POSO_KEY) !== "0"; } catch (e) { return true; } }
@@ -7149,7 +7254,7 @@ function FeuillePilulier() {
 
   function medOrdoCanvas(c) {
     return composeMedicamentCanvas(c.champ.value.trim(), medOrdoAvecPoso() ? medTextePosologie(c.cochees, c.precision.value) : "",
-      MED.secondaire(c.item.ligne, c.item.variante));
+      c.autre.value.split(/\s+/).filter(Boolean).join(" "));
   }
 
   function medOrdoApercu(c) {
@@ -7173,7 +7278,7 @@ function FeuillePilulier() {
     l1.className = "med-carte-l1";
     c.coche = document.createElement("input");
     c.coche.type = "checkbox";
-    c.coche.checked = true;
+    c.coche.checked = item.coche !== false;
     c.coche.setAttribute("aria-label", "Imprimer cette étiquette");
     c.coche.addEventListener("change", medOrdoMajBouton);
     c.champ = document.createElement("input");
@@ -7207,12 +7312,25 @@ function FeuillePilulier() {
         sel.appendChild(o);
       });
       sel.addEventListener("change", () => {
+        const auto = c.autre.value === MED_ORDO.autreNom(item.ligne, item.variante); // pas modifié à la main : suit le dosage
         item.variante = variantes[parseInt(sel.value, 10)];
+        if (auto) c.autre.value = MED_ORDO.autreNom(item.ligne, item.variante) || c.autre.value;
         c.champ.value = MED.etiquetteTexte(item.ligne[0], item.variante[0]);
         medOrdoApercu(c);
       });
       carte.appendChild(sel);
     }
+    const libAutre = document.createElement("label");
+    libAutre.className = "med-etiq";
+    libAutre.textContent = "Autre nom (molécule ou boîte)";
+    c.autre = document.createElement("input");
+    c.autre.type = "text";
+    c.autre.className = "med-precision";
+    c.autre.autocomplete = "off";
+    c.autre.spellcheck = false;
+    c.autre.value = item.autre || "";
+    c.autre.addEventListener("input", () => medOrdoApercu(c));
+    carte.append(libAutre, c.autre);
     const puces = document.createElement("div");
     puces.className = "med-puces";
     medPuces(puces, c.cochees, () => medOrdoApercu(c));
@@ -7222,6 +7340,7 @@ function FeuillePilulier() {
     c.precision.placeholder = "Précision (ex. (NAUSÉES))";
     c.precision.autocomplete = "off";
     c.precision.spellcheck = false;
+    c.precision.value = item.precision || "";
     c.precision.addEventListener("input", () => medOrdoApercu(c));
     carte.appendChild(puces);
     carte.appendChild(c.precision);
@@ -7253,6 +7372,7 @@ function FeuillePilulier() {
   function medBarrePatient(parent, lignes) {
     medOrdoIdent = typeof ORDO !== "undefined" ? ORDO.identifier(lignes, patients) : null;
     medOrdoPatient = null;
+    medOrdoNomSaisi = "";
     const cadre = document.createElement("div");
     const lib = document.createElement("label");
     lib.className = "med-etiq";
@@ -7279,11 +7399,15 @@ function FeuillePilulier() {
       dire(texte, couleur);
       if (medOrdoSurPatient) medOrdoSurPatient(fiche);
     };
-    champ.addEventListener("change", () => {
+    const changer = () => {
       const fiche = patients.find((p) => patientLabel(p) === champ.value) || null;
+      medOrdoNomSaisi = fiche ? "" : champ.value.split(/\s+/).filter(Boolean).join(" ");
       if (fiche) lier(fiche, "Patient choisi à la main : vérifiez l'identité.", "#b45309");
-      else if (!champ.value.trim()) lier(null, "Aucun patient lié : nom et informations à saisir à la main sur la feuille.", "#b45309");
-    });
+      else if (medOrdoNomSaisi) lier(null, "Pas de fiche à ce nom : le nom tapé sera repris tel quel sur la feuille de piluliers.", "#b45309");
+      else lier(null, "Aucun patient lié : nom et informations à saisir à la main sur la feuille.", "#b45309");
+    };
+    champ.addEventListener("change", changer);
+    champ.addEventListener("input", changer);
     const r = medOrdoIdent;
     if (!patients.length) {
       dire("Aucune liste de patients sur ce téléphone (rubrique « Mettre à jour » de l'accueil) : nom à saisir à la main.", "#b45309");
@@ -7317,62 +7441,150 @@ function FeuillePilulier() {
       deja[nom] = Object.fromEntries(Object.entries(u).filter(([k]) => k !== "_"));
     }
     const lecture = MED_ORDO.lireMedicaments(lignes, medPrepare, usage, deja);
+    medOrdoSurAjout = null;
+    medOrdoSurPatient = null;
     const n = lecture.items.length;
-    const titre = document.createElement("div");
-    titre.className = "med-titre";
-    titre.textContent = n ? `${n} médicament${n > 1 ? "s" : ""} repéré${n > 1 ? "s" : ""}` : "Aucun médicament repéré";
-    liste.appendChild(titre);
-    if (n) {
-      const h = document.createElement("div");
-      h.className = "hint";
-      h.textContent = "Vérifiez, corrigez si besoin, puis imprimez.";
-      liste.appendChild(h);
-      const choix = document.createElement("div");
-      choix.className = "med-choix-poso";
-      const rendu = [];
-      for (const [valeur, texte] of [[true, "Avec la posologie"], [false, "Sans la posologie"]]) {
-        const b = medBouton("med-choix", choix);
-        b.textContent = texte;
-        b.setAttribute("aria-pressed", "false");
-        b.addEventListener("click", () => {
-          try { localStorage.setItem(MED_ORDO_POSO_KEY, valeur ? "1" : "0"); } catch (e) { /* ignore */ }
-          rendu.forEach(([bouton, v]) => { bouton.classList.toggle("on", v === valeur); bouton.setAttribute("aria-pressed", v === valeur ? "true" : "false"); });
-          medOrdoCartes.forEach(medOrdoApercu);
-        });
-        rendu.push([b, valeur]);
-      }
-      rendu.forEach(([bouton, v]) => { bouton.classList.toggle("on", v === medOrdoAvecPoso()); bouton.setAttribute("aria-pressed", v === medOrdoAvecPoso() ? "true" : "false"); });
-      const lib = document.createElement("div");
-      lib.className = "med-etiq";
-      lib.textContent = "Sur les étiquettes (nom et dosage toujours imprimés) :";
-      liste.append(lib, choix);
+    const bloc = (classe, texte) => {
+      const d = document.createElement("div");
+      d.className = classe;
+      if (texte) d.textContent = texte;
+      liste.appendChild(d);
+      return d;
+    };
+    const titre = bloc("med-titre", n ? `${n} médicament${n > 1 ? "s" : ""} repéré${n > 1 ? "s" : ""}` : "Aucun médicament repéré");
+    bloc("hint", "Vérifiez, corrigez si besoin, puis imprimez.");
+    if (lecture.annonce > n) {
+      bloc("med-doute med-manque", `⚠ L'ordonnance annonce ${lecture.annonce} prescriptions, ${n} repérée${n > 1 ? "s" : ""} : ajoutez ce qui manque avec « ➕ Ajouter un médicament ».`);
     }
-    for (const item of lecture.items) medOrdoCartes.push(medOrdoCarte(liste, item));
-    if (n) {
-      const b = medBouton("btn-medic med-imprimer", liste);
-      b.id = "medOrdoImprimer";
-      b.addEventListener("click", medOrdoImprimer);
+    const choix = document.createElement("div");
+    choix.className = "med-choix-poso";
+    const rendu = [];
+    for (const [valeur, texte] of [[true, "Avec la posologie"], [false, "Sans la posologie"]]) {
+      const b = medBouton("med-choix", choix);
+      b.textContent = texte;
+      b.addEventListener("click", () => {
+        try { localStorage.setItem(MED_ORDO_POSO_KEY, valeur ? "1" : "0"); } catch (e) { /* ignore */ }
+        rendu.forEach(([bouton, v]) => { bouton.classList.toggle("on", v === valeur); bouton.setAttribute("aria-pressed", v === valeur ? "true" : "false"); });
+        medOrdoCartes.forEach(medOrdoApercu);
+      });
+      rendu.push([b, valeur]);
+    }
+    rendu.forEach(([bouton, v]) => { bouton.classList.toggle("on", v === medOrdoAvecPoso()); bouton.setAttribute("aria-pressed", v === medOrdoAvecPoso() ? "true" : "false"); });
+    bloc("med-etiq", "Sur les étiquettes (nom et dosage toujours imprimés) :");
+    liste.appendChild(choix);
+    const cartes = bloc("med-cartes");
+    for (const item of lecture.items) medOrdoCartes.push(medOrdoCarte(cartes, item));
+    const ajouter = (item) => {
+      const c = medOrdoCarte(cartes, item);
+      medOrdoCartes.push(c);
+      const total = medOrdoCartes.length;
+      titre.textContent = `${total} médicament${total > 1 ? "s" : ""}`;
       medOrdoMajBouton();
-      medFeuilleSection(liste);
-    }
+      if (medOrdoSurAjout) medOrdoSurAjout(c);
+      c.champ.closest(".med-carte").scrollIntoView({ block: "start", behavior: "smooth" });
+    };
+    medAjoutSection(liste, ajouter, usage, deja);
+    const b = medBouton("btn-medic med-imprimer", liste);
+    b.id = "medOrdoImprimer";
+    b.addEventListener("click", medOrdoImprimer);
+    medOrdoMajBouton();
+    medFeuilleSection(liste, cartes);
     if (lecture.ignorees.length) {
-      const h = document.createElement("div");
-      h.className = "hint";
-      h.textContent = "Lignes non reconnues comme médicament (à chercher à la main si besoin) : " + lecture.ignorees.join(" / ");
-      liste.appendChild(h);
+      bloc("hint", "Lignes non reconnues comme médicament (« ➕ » pour en ajouter une) :");
+      lecture.ignorees.forEach((t, k) => {
+        const rang = bloc("med-ignoree");
+        if (MED_ORDO.nombres(t).length) { // une ligne avec un dosage : peut-être un médicament manqué
+          const plus = medBouton("secondary", rang);
+          plus.textContent = "➕";
+          plus.setAttribute("aria-label", "Ajouter cette ligne");
+          plus.addEventListener("click", () => {
+            const suite = lecture.ignorees[k + 1] || "";
+            const lus = MED_ORDO.lireMedicaments([t, suite], medPrepare, usage, deja).items;
+            if (lus.length) { ajouter(lus[0]); return; }
+            const marque = /\(([^()]{3,40})\)/.exec(t);
+            const nom = t.replace(/\([^()]*\)/g, " ").split(",")[0].split(/\s+/).filter(Boolean).join(" ");
+            const autre = marque ? marque[1].charAt(0).toUpperCase() + marque[1].slice(1).toLowerCase() : "";
+            ajouter(medOrdoItemLibre(nom, autre, MED_ORDO.lirePosologie(suite).poso));
+          });
+        }
+        const s = document.createElement("span");
+        s.textContent = t;
+        rang.appendChild(s);
+      });
     }
+  }
+
+  // ---- ajouter un médicament à la main (nom de la boîte ou molécule, ou texte hors liste) ----
+  function medOrdoItem(ligne, variante, texte, poso, autre) {
+    return { source: "ajouté à la main", ligne, variante, texte, poso: Object.assign({}, poso || {}),
+      autre: autre === undefined ? MED_ORDO.autreNom(ligne, variante) : autre, precision: "", coche: true, doutes: [] };
+  }
+
+  function medOrdoItemLibre(nom, autre, poso) {
+    const variante = ["", "", 0, "C", ""];
+    const item = medOrdoItem([nom, "", [variante]], variante, nom, poso, autre || "");
+    item.libre = true;
+    return item;
+  }
+
+  function medAjoutSection(parent, ajouter, usage, deja) {
+    const bouton = medBouton("secondary med-ajouter", parent);
+    bouton.textContent = "➕ Ajouter un médicament";
+    const cadre = document.createElement("div");
+    cadre.className = "med-carte";
+    cadre.hidden = true;
+    const champ = document.createElement("input");
+    champ.type = "text";
+    champ.className = "med-precision";
+    champ.placeholder = "Nom de la boîte ou de la molécule";
+    champ.autocomplete = "off"; champ.spellcheck = false;
+    const resultats = document.createElement("div");
+    const telQuel = medBouton("secondary", cadre);
+    telQuel.textContent = "Ajouter le texte tel quel (hors liste)";
+    cadre.prepend(champ, resultats);
+    parent.appendChild(cadre);
+    const fermer = () => { cadre.hidden = true; champ.value = ""; resultats.textContent = ""; };
+    bouton.addEventListener("click", () => {
+      if (!cadre.hidden) { fermer(); return; }
+      cadre.hidden = false;
+      champ.focus();
+    });
+    champ.addEventListener("input", () => {
+      resultats.textContent = "";
+      const texte = champ.value.trim();
+      if (texte.length < 2) return;
+      for (const ligne of MED.rechercher(medPrepare, texte, MED_MAX_RESULTATS, usage)) {
+        const b = medBouton("med-ligne", resultats);
+        medTexte(b, "med-nom", ligne[0]);
+        medTexte(b, "med-detail", MED_ORDO.autreNom(ligne, ligne[2][0]));
+        b.addEventListener("click", () => {
+          const prises = deja[ligne[0]] || {};
+          const variante = MED.ordonnerVariantes(ligne, medUsage()[ligne[0]] || prises, MED.categorieParDefaut(ligne, prises))[0];
+          fermer();
+          ajouter(medOrdoItem(ligne, variante, MED.etiquetteTexte(ligne[0], variante[0])));
+        });
+      }
+    });
+    telQuel.addEventListener("click", () => {
+      const nom = champ.value.split(/\s+/).filter(Boolean).join(" ");
+      if (!nom) { champ.focus(); return; }
+      fermer();
+      ajouter(medOrdoItemLibre(nom, "", {}));
+    });
   }
 
 
   // ---- feuille A4 de répartition pour les piluliers (PDF) ----
+  function medFeuilleMedicament(c) {
+    const { ligne, variante } = c.item;
+    const autre = c.autre.value.split(/\s+/).filter(Boolean).join(" ");
+    const base = ligne[1] || !autre ? autre : `(${autre})`;
+    return { nom: c.champ.value.split(/\s+/).filter(Boolean).join(" "), poso: Object.assign({}, c.cochees), precision: c.precision.value,
+      detail: [base, variante[1]].filter(Boolean).join(" • "), pilulier: variante[3] === "C" };
+  }
+
   function medFeuilleMedicaments() {
-    return medOrdoCartes.filter((c) => c.coche.checked && c.champ.value.trim()).map((c) => {
-      const { ligne, variante } = c.item;
-      const sec = MED.secondaire(ligne, variante);
-      const base = ligne[1] && sec ? sec.charAt(0).toUpperCase() + sec.slice(1) : (sec ? `(${sec})` : "");
-      return { nom: c.champ.value.split(/\s+/).filter(Boolean).join(" "), poso: Object.assign({}, c.cochees), precision: c.precision.value,
-        detail: [base, variante[1]].filter(Boolean).join(" • "), pilulier: variante[3] === "C" };
-    });
+    return medOrdoCartes.filter((c) => c.coche.checked && c.champ.value.trim()).map(medFeuilleMedicament);
   }
 
   function medFeuillePdf(champs) {
@@ -7397,6 +7609,7 @@ function FeuillePilulier() {
 
   // mode : "partager" (feuille de partage : imprimer, enregistrer…), "ouvrir" (lecteur PDF du navigateur), "telecharger"
   async function medFeuilleSortir(champs, mode) {
+    if (!champs.touchee) champs.reprendre(); // feuille non retouchée : elle suit les cartes
     if (!champs.meds.some((m) => m.nom.trim())) { medEls.statut.textContent = "Aucun médicament sur la feuille : ajoutez-en un."; return; }
     const nom = medFeuilleNom(champs);
     const blob = new Blob([medFeuillePdf(champs)], { type: "application/pdf" });
@@ -7428,7 +7641,7 @@ function FeuillePilulier() {
 
   // La feuille : TOUT y est modifiable (patient, en-tête, colonnes — matin/midi/soir/coucher ou des heures —, lignes,
   // quantités, notes, remarques, pied de page). Ce qui est réglé ici ne change que la feuille, jamais les étiquettes.
-  function medFeuilleSection(parent) {
+  function medFeuilleSection(parent, cartes) {
     const carte = document.createElement("div");
     carte.className = "med-carte med-feuille";
     const titre = document.createElement("div");
@@ -7440,9 +7653,12 @@ function FeuillePilulier() {
     aide.textContent = "Tout est modifiable ici sans changer les étiquettes. Colonnes : « MATIN, MIDI… » ou des heures (« 7 h, 10 h, 13 h… »). Les quantités restent à leur place quand on change les colonnes : vérifiez-les ensuite.";
     carte.appendChild(aide);
     const aujourdhui = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-    const identite = (fiche) => fiche
-      ? [FEUILLE.nomComplet(fiche.nom, fiche.prenom), FEUILLE.lignePatient(fiche, aujourdhui())]
-      : [medOrdoIdent ? FEUILLE.nomComplet(medOrdoIdent.lu.nom, medOrdoIdent.lu.prenom) : "", ""];
+    const identite = (fiche) => {
+      if (fiche) return [FEUILLE.nomComplet(fiche.nom, fiche.prenom), FEUILLE.lignePatient(fiche, aujourdhui())];
+      const lu = medOrdoIdent ? medOrdoIdent.lu : null; // pas de fiche : le nom tapé, sinon celui lu (avec sa naissance)
+      const nom = medOrdoNomSaisi || (lu ? FEUILLE.nomComplet(lu.nom, lu.prenom) : "");
+      return [nom, lu && lu.nom && nom.toLowerCase().includes(lu.nom.toLowerCase()) ? FEUILLE.lignePatient(lu, aujourdhui()) : ""];
+    };
     const [patient, sous] = identite(medOrdoPatient);
     const infos = medOrdoIdent ? [medOrdoIdent.date ? `Ordonnance du ${medOrdoIdent.date}` : "", medOrdoIdent.prescripteur].filter(Boolean).join(" • ") : "";
     const champs = { meds: [] };
@@ -7526,13 +7742,27 @@ function FeuillePilulier() {
         tableau.appendChild(ligne);
       }
     }
-    // copie des cartes cochées ; les réglages faits ici ne changent QUE la feuille
-    const reprendre = () => { champs.meds = FEUILLE.modeleFeuille(medFeuilleMedicaments()); reconstruire(); };
+    // copie des cartes cochées ; les réglages faits ici ne changent QUE la feuille. Tant qu'on n'a rien retouché ici,
+    // la feuille suit les cartes (dosage, posologie, médicament ajouté).
+    const reprendre = () => { champs.touchee = false; champs.meds = FEUILLE.modeleFeuille(medFeuilleMedicaments()); reconstruire(); };
+    champs.reprendre = reprendre;
+    const retouche = (e) => { if (e.type === "input" || e.target.closest("button, input[type=checkbox]")) champs.touchee = true; };
+    tableau.addEventListener("input", retouche, true);
+    tableau.addEventListener("click", retouche, true);
+    let suivi = null;
+    const suivre = () => { if (champs.touchee) return; clearTimeout(suivi); suivi = setTimeout(() => { if (!champs.touchee) reprendre(); }, 300); };
+    for (const type of ["input", "change", "click"]) cartes.addEventListener(type, suivre);
+    medOrdoSurAjout = (c) => {
+      if (!champs.touchee) { reprendre(); return; }
+      champs.meds.push(FEUILLE.modeleFeuille([medFeuilleMedicament(c)])[0]);
+      reconstruire();
+    };
     let delai = null;
     champs.colonnes.addEventListener("input", () => { clearTimeout(delai); delai = setTimeout(reconstruire, 450); });
     const ajout = medBouton("secondary", carte);
     ajout.textContent = "➕ Ajouter un médicament";
     ajout.addEventListener("click", () => {
+      champs.touchee = true;
       champs.meds.push({ nom: "", detail: "", precision: "", pilulier: true, texte: null, poso: {} });
       reconstruire();
       const noms = tableau.querySelectorAll(".med-gras");
@@ -7570,6 +7800,7 @@ function FeuillePilulier() {
     if (medEls.statut.classList.contains("err")) return; // échec : tout reste prêt, un appui pour réessayer
     const usage = medUsage();
     for (const c of choisies) {
+      if (c.item.libre) continue;
       const u = usage[c.item.ligne[0]] || (usage[c.item.ligne[0]] = {});
       u._ = (u._ || 0) + 1;
       const cle = c.item.variante[0] + "|" + c.item.variante[1];
