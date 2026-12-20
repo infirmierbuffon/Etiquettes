@@ -518,15 +518,19 @@
   .med-dose-forme { font-size: 12px; font-weight: 500; color: #6b7280; line-height: 1.2; }
   .med-etiq { display: block; font-size: 13px; color: #6b7280; margin: 12px 0 4px; }
   input.med-texte { font-weight: 800; font-size: 18px; width: 100%; box-sizing: border-box; }
-  .med-puces { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-  .med-pastille { display: flex; flex: 1 1 auto; min-width: 0; background: #fff; border: 2px solid var(--accent-medic); border-radius: 12px; overflow: hidden; }
-  button.med-puce { flex: 1 1 auto; min-width: 0; margin: 0; padding: 11px 14px; font-size: 16px; font-weight: 700; background: transparent;
+  .med-puces { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .med-pastille { display: flex; flex-direction: column; min-width: 0; background: #fff; border: 2px solid var(--accent-medic); border-radius: 12px; overflow: hidden; }
+  button.med-puce { margin: 0; width: 100%; min-width: 0; padding: 7px 2px 3px; font-size: 16px; font-weight: 800; white-space: nowrap; background: transparent;
     color: var(--accent-medic); border: 0; border-radius: 0; }
-  button.med-pm { flex: 0 0 auto; margin: 0; min-width: 44px; padding: 0 10px; font-size: 22px; font-weight: 800; background: transparent;
+  .med-qte { display: flex; align-items: center; justify-content: center; gap: 2px; padding: 0 3px 5px; }
+  button.med-pm { flex: 1 1 0; margin: 0; min-width: 0; padding: 0; height: 34px; font-size: 22px; font-weight: 800; background: transparent;
     color: #fff; border: 0; border-radius: 0; line-height: 1; }
   button.med-pm[hidden] { display: none; }
+  button.med-nombre { flex: 0 0 auto; margin: 0; width: auto; min-width: 34px; height: 30px; padding: 0 4px; font-size: 19px; font-weight: 800;
+    background: transparent; color: #b9c0cc; border: 0; border-radius: 8px; }
   .med-pastille.on { background: var(--accent-medic); }
-  .med-pastille.on button.med-puce { color: #fff; }
+  .med-pastille.on button.med-puce, .med-pastille.on button.med-nombre { color: #fff; }
+  .med-pastille.on button.med-nombre.chiffre { background: #fff; color: var(--accent-medic); }
   input.med-precision { width: 100%; box-sizing: border-box; margin: 0 0 12px; font-size: 16px; }
   .med-carte input.med-precision { margin: 0 0 8px; font-size: 15px; }
   .med-feuille textarea.med-precision { font-family: inherit; resize: vertical; width: 100%; box-sizing: border-box; }
@@ -538,10 +542,7 @@
   .med-feuille-ligne input.med-precision { margin-bottom: 6px; }
   .med-feuille-pil { display: flex; align-items: center; gap: 6px; font-size: 15px; margin-top: 6px; }
   .med-feuille-pil input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent-medic); }
-  .med-feuille .med-puces { margin: 0 0 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .med-feuille .med-pastille { flex: none; min-width: 0; }
-  .med-feuille button.med-puce { font-size: 13px; padding: 8px 2px; white-space: nowrap; }
-  .med-feuille button.med-pm { min-width: 32px; }
+  .med-feuille .med-puces { margin: 0 0 8px; }
   .med-feuille > button.secondary { width: 100%; margin: 8px 0; padding: 11px; font-size: 15px; }
   .med-feuille-boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
   .med-feuille-boutons button { flex: 1 1 auto; margin: 0; padding: 12px 14px; font-size: 16px; border-radius: 12px; }
@@ -557,8 +558,6 @@
   .med-carte-l1 input[type="number"] { width: 58px; flex: 0 0 auto; text-align: center; font-size: 17px; margin: 0; }
   select.med-select { width: 100%; margin: 8px 0 0; font-size: 15px; }
   .med-carte .med-puces { margin: 10px 0 8px; }
-  .med-carte button.med-puce { padding: 8px 10px; font-size: 14px; }
-  .med-carte button.med-pm { min-width: 38px; font-size: 20px; }
   .med-doute { color: #b45309; font-size: 13px; font-weight: 700; margin-top: 4px; }
   button.med-heures { flex: 0 0 auto; min-width: 0; margin: 0; padding: 9px 12px; font-size: 14px; font-weight: 700; background: #fff;
     color: var(--accent-medic); border: 2px dashed var(--accent-medic); border-radius: 12px; }
@@ -6063,7 +6062,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "3895007601";
+  const VERSION_PAGE = "2f29f40c54";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
@@ -7071,19 +7070,21 @@ function FeuillePilulier() {
   }
 
   // `heures` : ajoute le bouton « Heures » et, si des prises sont à heures fixes, les pastilles correspondantes.
-  function medPuces(conteneur, valeurs, apres, moments = MED_POSOLOGIES, libelleApres = false, heures = false) {
+  // Une case par prise : le moment ou l'heure EN HAUT, la quantité EN DESSOUS (« 1 7 h » se lisait « 17 h »).
+  function medPuces(conteneur, valeurs, apres, moments = MED_POSOLOGIES, heures = false) {
     const pastilles = {};
     conteneur.textContent = "";
     const lues = heures ? medHeures(valeurs) : [];
     const tous = moments;
-    if (lues.length) moments = lues.map((c) => [c, medLibelleHeure(c).toUpperCase()]).concat(tous.filter(([c]) => c in valeurs || c === "besoin"));
+    if (lues.length) moments = lues.map((c) => [c, medLibelleHeure(c)]).concat(tous.filter(([c]) => c in valeurs || c === "besoin"));
     const peindre = () => {
       for (const [cle] of moments) {
-        const { cadre, moins, centre, plus, nom } = pastilles[cle];
+        const { cadre, moins, centre, quantite, plus } = pastilles[cle];
         const actif = cle in valeurs;
         cadre.classList.toggle("on", actif);
         centre.setAttribute("aria-pressed", actif ? "true" : "false");
-        centre.textContent = actif && valeurs[cle] ? (libelleApres ? nom + " : " + valeurs[cle] : valeurs[cle] + " " + nom) : nom;
+        quantite.textContent = !actif ? "–" : cle === "besoin" ? "✓" : valeurs[cle];
+        quantite.classList.toggle("chiffre", actif && cle !== "besoin");
         moins.hidden = plus.hidden = !actif || cle === "besoin";
       }
     };
@@ -7096,15 +7097,22 @@ function FeuillePilulier() {
     for (const [cle, libelle] of moments) {
       const cadre = document.createElement("div");
       cadre.className = "med-pastille";
-      const moins = medBouton("med-pm", cadre);
+      const centre = medBouton("med-puce", cadre);
+      centre.textContent = libelle === "SI BESOIN" ? "Si besoin" : /^\d/.test(libelle) ? libelle : libelle.charAt(0) + libelle.slice(1).toLowerCase();
+      const ligne = document.createElement("div");
+      ligne.className = "med-qte";
+      cadre.appendChild(ligne);
+      const moins = medBouton("med-pm", ligne);
       moins.textContent = "−";
       moins.setAttribute("aria-label", "Moins " + libelle.toLowerCase());
-      const centre = medBouton("med-puce", cadre);
-      const plus = medBouton("med-pm", cadre);
+      const quantite = medBouton("med-nombre", ligne);
+      quantite.setAttribute("aria-label", "Quantité " + libelle.toLowerCase());
+      const plus = medBouton("med-pm", ligne);
       plus.textContent = "+";
       plus.setAttribute("aria-label", "Plus " + libelle.toLowerCase());
       conteneur.appendChild(cadre);
-      pastilles[cle] = { cadre, moins, centre, plus, nom: libelle === "SI BESOIN" ? "Si besoin" : libelle.charAt(0) + libelle.slice(1).toLowerCase() };
+      pastilles[cle] = { cadre, moins, centre, quantite, plus };
+      quantite.addEventListener("click", () => centre.click());
       centre.addEventListener("click", () => {
         if (cle in valeurs) delete valeurs[cle]; else valeurs[cle] = cle === "besoin" ? "" : "1";
         peindre();
@@ -7115,7 +7123,7 @@ function FeuillePilulier() {
     }
     if (heures) {
       const b = medBouton("med-heures", conteneur);
-      b.textContent = "🕒 Heures";
+      b.textContent = lues.length ? "✎ Changer les heures" : "+ Heures précises";
       let saisie = null; // case dans la page : les fenêtres de saisie ne s'ouvrent pas dans tous les navigateurs
       b.addEventListener("click", () => {
         if (saisie) { saisie.remove(); saisie = null; return; }
@@ -7130,7 +7138,7 @@ function FeuillePilulier() {
         ok.textContent = "OK";
         const valider = () => {
           medFixerHeures(valeurs, champ.value);
-          medPuces(conteneur, valeurs, apres, tous, libelleApres, heures);
+          medPuces(conteneur, valeurs, apres, tous, heures);
           if (apres) apres();
         };
         ok.addEventListener("click", valider);
@@ -7383,7 +7391,7 @@ function FeuillePilulier() {
     champ.value = MED.etiquetteTexte(medMedicament[0], variante[0]);
     champ.addEventListener("input", medApercu);
     champ.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); medImprimer(); } });
-    medPuces($("medPuces"), medCochees, medApercu, MED_POSOLOGIES, false, true);
+    medPuces($("medPuces"), medCochees, medApercu, MED_POSOLOGIES, true);
     $("medPrecision").addEventListener("input", medApercu);
     $("medPrecision").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); medImprimer(); } });
     $("medAutre").value = MED_ORDO.autreNom(medMedicament, variante);
@@ -7551,7 +7559,7 @@ function FeuillePilulier() {
     carte.append(libAutre, c.autre);
     const puces = document.createElement("div");
     puces.className = "med-puces";
-    medPuces(puces, c.cochees, () => medOrdoApercu(c), MED_POSOLOGIES, false, true);
+    medPuces(puces, c.cochees, () => medOrdoApercu(c), MED_POSOLOGIES, true);
     c.precision = document.createElement("input");
     c.precision.type = "text";
     c.precision.className = "med-precision";
@@ -7926,7 +7934,7 @@ function FeuillePilulier() {
         entree(ligne, m, "detail", "Détail (molécule, forme…)", false);
         const puces = document.createElement("div");
         puces.className = "med-puces";
-        medPuces(puces, m.poso, () => { if (!m.pilulier && m.texte === null) reconstruire(); }, moments, true);
+        medPuces(puces, m.poso, () => { if (!m.pilulier && m.texte === null) reconstruire(); }, moments);
         ligne.appendChild(puces);
         const actions = document.createElement("div");
         actions.className = "med-feuille-actions";
