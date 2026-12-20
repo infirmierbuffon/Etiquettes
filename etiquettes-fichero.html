@@ -560,6 +560,11 @@
   .med-carte button.med-puce { padding: 8px 10px; font-size: 14px; }
   .med-carte button.med-pm { min-width: 38px; font-size: 20px; }
   .med-doute { color: #b45309; font-size: 13px; font-weight: 700; margin-top: 4px; }
+  button.med-heures { flex: 0 0 auto; min-width: 0; margin: 0; padding: 9px 12px; font-size: 14px; font-weight: 700; background: #fff;
+    color: var(--accent-medic); border: 2px dashed var(--accent-medic); border-radius: 12px; }
+  .med-saisie-heures { flex: 1 0 100%; grid-column: 1 / -1; display: flex; gap: 8px; }
+  .med-saisie-heures input { flex: 1; min-width: 0; margin: 0; font-size: 16px; }
+  .med-saisie-heures button { flex: 0 0 auto; width: auto; min-width: 0; margin: 0; padding: 9px 16px; }
   .med-manque { color: #b3261e; font-size: 15px; margin: 6px 0; }
   button.med-ajouter { width: 100%; margin: 4px 0 8px; padding: 13px; font-size: 16px; }
   .med-carte > button.secondary { width: 100%; margin: 6px 0 0; }
@@ -4919,7 +4924,9 @@ const OrdoLecture = (function (T) {
   function prescripteur(lignes, exclure) {
     exclure = exclure || [];
     const trouves = [];
-    for (const ligne of developper(lignes)) {
+    // l'en-tête « Cabinet Docteur A - Docteur B - … » liste les associés : ne pas le prendre pour le prescripteur
+    const liste = (l) => ((l.match(/\b(?:docteur|dr)\b/gi) || []).length > 1 || /^\s*(?:cabinet|centre|maison)\b/i.test(l) ? 1 : 0);
+    for (const ligne of developper(lignes).sort((a, b) => liste(a) - liste(b))) {
       const m = rx("⟨(docteur|dr|professeur|pr)⟩\\.?\\s*(.+)", "iu").exec(ligne);
       if (!m) continue;
       let nom = m[2].split(rx("\\s+[-–—|]\\s+|\\s{3,}|,|⟨RPPS⟩|⟨médecin⟩", "iu"))[0].replace(/^[ .:]+|[ .:]+$/g, "");
@@ -4927,7 +4934,11 @@ const OrdoLecture = (function (T) {
       if (nom.length >= 2 && !exclure.some((x) => x && contient(cle(nom), x))) trouves.push([m[1].toLowerCase().startsWith("p") ? "Pr" : "Dr", nom]);
     }
     if (!trouves.length) return "";
-    let [titre, nom] = trouves[0];
+    // plusieurs médecins cités : celui qui revient le plus souvent (à égalité, le premier)
+    const patronyme = (n) => { const maj = n.split(/\s+/).filter((w) => w.length > 2 && w === w.toUpperCase()); return maj.length ? norm(maj[maj.length - 1]) : ""; };
+    const familles = trouves.map((t) => patronyme(t[1]));
+    const poids = familles.map((f) => (f ? familles.filter((g) => g === f).length : 0));
+    let [titre, nom] = trouves[poids.indexOf(Math.max(...poids))];
     const famille = nom.split(/\s+/).filter((w) => w.length > 2 && w === w.toUpperCase());
     if (famille.length) {
       const reference = norm(famille[famille.length - 1]);
@@ -6052,7 +6063,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "b5a8b47589";
+  const VERSION_PAGE = "3895007601";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
@@ -6210,16 +6221,23 @@ const SERIE = (function () {
     }
 
     // ---- le médicament de la ligne ----
+    const RE_LP = /\bL\.\s?P\.(?![\p{L}\p{N}_])/giu;
+    const cleNom = (nom) => cle(nom.replace(RE_LP, "LP"));           // « MODOPAR L.P. » comme « MODOPAR LP »
+    const aLp = (t) => /\blp\b/.test(cleNom(t));
     function trouverMedicament(texte, prepare, usage) {
       const mots = cle(texte.replace(RE_PUCE, "")).split(" ").filter((m) => m && !/^\d+$/.test(m));
       if (!mots.length || MOTS_NON_MEDICAMENT.has(mots[0]) || mots[0].length < 3) return null;
       const premier = mots[0];
       const candidats = MED.rechercher(prepare, premier, 400, usage);
       let exacts = candidats.filter((l) => cle(l[0]).split(" ")[0] === premier);
+      if (!mots.includes("lp")) { // pas de « LP » écrit : jamais la forme prolongée
+        const sans = exacts.filter((l) => !cleNom(l[0]).split(" ").includes("lp"));
+        if (sans.length) exacts = sans;
+      }
       if (!exacts.length && premier.length >= 6) exacts = candidats.filter((l) => cle(l[0]).split(" ")[0].startsWith(premier));
       if (!exacts.length) return parMolecule(texte, mots, prepare, usage);
       const motsCommuns = (ligne) => {
-        const nom = cle(ligne[0]).split(" ");
+        const nom = cleNom(ligne[0]).split(" ");
         let n = 0;
         for (let i = 0; i < Math.min(nom.length, mots.length); i++) {
           if (nom[i] !== mots[i]) break;
@@ -6230,7 +6248,7 @@ const SERIE = (function () {
       let meilleur = exacts[0];
       for (const l of exacts) if (motsCommuns(l) > motsCommuns(meilleur)) meilleur = l;
       const n = motsCommuns(meilleur);
-      return n === cle(meilleur[0]).split(" ").length || n >= 1 ? meilleur : null;
+      return n >= 1 ? meilleur : null;
     }
 
     // L'ordonnance écrit la molécule alors que la liste n'a que le nom de la boîte : on retrouve par la molécule.
@@ -6255,7 +6273,7 @@ const SERIE = (function () {
     const FORMES_DITES = [
       ["I", /injectable|ampoule|seringue|injection|stylo|intramusculaire|sous cutane|\bsc\b|\bim\b|perfusion/i],
       ["S", /suppositoire|\bsuppo\b|ovule/i],
-      ["B", /sirop|buvable|suspension|gouttes|\bgtt\b|sachet|cuillere/i],
+      ["B", /sirop|buvable|\bbuv\b|suspension|gouttes|\bgtt\b|sachet|\bsach\d*\b|cuillere/i],
       ["A", /collyre|creme|pommade|\bgel\b|patch|inhal|spray|pulverisation|nasal/i],
     ];
 
@@ -6269,22 +6287,55 @@ const SERIE = (function () {
       return a.length === b.length && a.every((v, i) => v === b[i]);
     }
 
+    const RE_NOMBRE_NU = /^\s*(\d+(?:[.,]\d+)?)\s*(?:dispersible\s*)?\(/i; // « 125 (100 mg/25 mg) »
+
+    // Ne garde que les formes compatibles avec « LP » et « dispersible » écrits (ou non) sur l'ordonnance.
+    function selonQualificatifs(variantes, texte) {
+      const t = cleNom(texte);
+      for (const [ecrit, marque] of [[/\blp\b/.test(t), "prolong"], [/\b(?:oro)?disp(?:er|ers|ersible)?\b/.test(t), "dispers"]]) {
+        const avec = variantes.filter((v) => cle(v[0] + " " + v[1]).includes(marque));
+        const sans = variantes.filter((v) => !avec.includes(v));
+        const garde = ecrit ? avec : sans;
+        if (garde.length) variantes = garde;
+      }
+      return variantes;
+    }
+
+    // Dosage sans valeur lisible (« 3350 NORGINE ENF ») : la variante dont au moins deux mots sont sur la ligne.
+    function parMots(variantes, texte) {
+      const mots = cle(texte).split(" ").filter((m) => m.length >= 3);
+      const score = (v) => cle(v[0]).split(" ").filter((t) => t.length >= 4 && mots.some((m) => t.startsWith(m))).length;
+      let meilleure = variantes[0];
+      for (const v of variantes) if (score(v) > score(meilleure)) meilleure = v;
+      return score(meilleure) >= 2 ? meilleure : null;
+    }
+
     function choisirVariante(ligne, texte, deja) {
       const doutes = [];
       const nbs = nombres(texte);
       let cat = formeDite(texte);
       if (!MED.categoriesPresentes(ligne).includes(cat)) cat = MED.categorieParDefaut(ligne, deja);
       // d'abord ce que l'on a déjà choisi, puis la forme la plus simple (« comprimé » avant « comprimé effervescent sécable »)
-      const ordre = ligne[2].map((v, i) => ({ v, i }))
+      let ordre = ligne[2].map((v, i) => ({ v, i }))
         .sort((a, b) => ((deja[b.v[0] + "|" + b.v[1]] || 0) - (deja[a.v[0] + "|" + a.v[1]] || 0))
           || (a.v[1].split(/\s+/).filter(Boolean).length - b.v[1].split(/\s+/).filter(Boolean).length) || (a.i - b.i)).map((x) => x.v);
+      ordre = selonQualificatifs(ordre, texte);
       const dansCat = ordre.filter((v) => v[3] === cat);
+      const egal = (v) => {
+        const nu = RE_NOMBRE_NU.exec(v[0]);
+        return egales(nombres(v[0]), nbs) || (!!nu && egales([parseFloat(nu[1].replace(",", "."))], nbs.slice(0, 1)));
+      };
       if (nbs.length) {
-        let exact = dansCat.filter((v) => egales(nombres(v[0]), nbs));
-        if (!exact.length) exact = ordre.filter((v) => egales(nombres(v[0]), nbs));
+        let exact = dansCat.filter(egal);
+        if (!exact.length) exact = ordre.filter(egal);
         if (exact.length) return { variante: exact[0], dose: exact[0][0], doutes };
         doutes.push("dosage absent de la liste : à vérifier");
         return { variante: (dansCat.length ? dansCat : ordre)[0], dose: doseEcrite(texte), doutes };
+      }
+      const trouve = parMots(ordre, texte);
+      if (trouve) {
+        doutes.push("dosage à vérifier");
+        return { variante: trouve, dose: trouve[0], doutes };
       }
       doutes.push("dosage non lu : à choisir");
       const v = (dansCat.length ? dansCat : ordre)[0];
@@ -6372,16 +6423,94 @@ const SERIE = (function () {
       return valeurs.map((v) => (v === null ? defaut : v));
     }
 
+    // ---- prises à heures fixes : clés « h7 », « h7:30 » ----
+    const RE_HEURE = /(?<![\d/,.])([01]?\d|2[0-3])\s*(?:h|heures?)(?![a-z])(?:\s*([0-5]\d)(?!\d))?/g;
+    const RE_LISTE_HEURES = /\b((?:\d{1,2}\s*(?:,|-|et)\s*){2,}\d{1,2})\s*(?:heures\b|h\b)/g;
+    const RE_AVANT_HEURE = /(?:toutes les|chaque|pendant|dans les|\bpar|\ben|delai de|intervalle de|espacer de|au moins|minimum|maximum|\bmax|apres|\bsur|\bles)\s*$/;
+    const RE_APRES_HEURE = /^\s*(?:avant|apres|d'intervalle|d intervalle|de delai|entre)\b/;
+    const RE_PLAGE = /toutes les\s*(\d)\s*(?:h|heures)\b.{0,40}?(?:\bde|\bentre|\ba partir de)\s*(\d{1,2})\s*(?:h|heures)\s*(?:a|et|jusqu'a)\s*(\d{1,2})\s*(?:h|heures)/;
+    const RE_PRN = /si besoin|au besoin|si necessaire|a la demande|\bprn\b|en cas de|\bsi (?:douleurs?|fievre|blocages?|con?s?tipation|anxiete|angoisse|insomnie|nausees?|vomissements?|crise)|\bmax(?:imum)?\b.{0,20}?(?:fois|\/|par)/;
+    const RE_PERIODIQUE = /(?:\b(\d|une?|deux)\s*(?:fois\s*)?)?(?:par|\/)\s*(semaine|mois)\b/;
+    const estHeure = (c) => /^h\d/.test(c);
+    const minutes = (c) => { const [h, m] = c.slice(1).split(":"); return Number(h) * 60 + Number(m || 0); };
+
+    function nettoyer(texte) {
+      let t = texte.toLowerCase().replace(/’/g, "'").split(/\s+/).filter(Boolean).join(" ");
+      t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      t = t.replace(/petit dejeuner|\bpdj\b/g, "matin");
+      t = t.replace(/(\d)\s*l?iour\b/g, "$1/jour");                     // « 2/jour » lu « 2liour »
+      t = t.replace(/\b(?:le |au )?soir\s*,?\s*(?=(?:au coucher|avant (?:le |de se )?coucher|au moment du coucher))/g, "");
+      t = t.replace(/(coucher) le soir\b/g, "$1");                       // UNE seule prise, au coucher
+      return t.replace(RE_LISTE_HEURES, (m0, liste) => liste.match(/\d+/g).map((n) => n + "h").join(", "));
+    }
+
+    function heuresLues(t) {
+      let trouvees = [];
+      for (const m of t.matchAll(RE_HEURE)) {
+        const fin = m.index + m[0].length;
+        if (RE_AVANT_HEURE.test(t.slice(0, m.index)) || RE_APRES_HEURE.test(t.slice(fin))) continue;
+        const minute = m[2] !== undefined && m[2] !== "00" ? m[2] : "";
+        trouvees.push([m.index, fin, `h${Number(m[1])}` + (minute ? `:${minute}` : "")]);
+      }
+      if (new Set(trouvees.map((x) => x[2])).size < 2) { // une heure seule : seulement « à 8h » ou « 8h : 1 »
+        trouvees = trouvees.filter(([d, f]) => /\ba\s*$/.test(t.slice(0, d)) || /^\s*:/.test(t.slice(f)));
+      }
+      return trouvees;
+    }
+
+    // La quantité écrite contre l'heure : « 2 à 7h » ou « 7h : 2 ».
+    function quantiteCollee(t, debut, fin) {
+      const m = new RegExp("(?:^|[^\\d,./])" + QTE + "(?:\\s*" + UNITE_QTE + ")?\\s*a\\s*$").exec(t.slice(0, debut))
+        || new RegExp("^\\s*[:=]\\s*" + QTE).exec(t.slice(fin));
+      return m ? valeurQte(m[1]) : null;
+    }
+
+    function quantiteDite(t) {
+      let m = /\b(\d)\s*a\s*(\d)\s*(?:[a-z]+\s*)?(?:\/|par)\s*jour/.exec(t);
+      if (m) return `${m[1]} à ${m[2]} par jour`;
+      m = /\bmax(?:imum)?\s*(?:de\s*)?(\d)\s*(?:fois|[a-z]+)?\s*(?:\/|par)\s*j/.exec(t);
+      if (m) return `max ${m[1]} par jour`;
+      m = RE_PERIODIQUE.exec(t);
+      if (m) { const n = m[1] || "1"; return `${NOMBRES_MOTS[n] || n} par ${m[2]}`; }
+      return "";
+    }
+
+    // Ce qu'il faut garder en toutes lettres : « (BLOCAGE) », « 1 à 3 par jour », « max 3 par jour », « 1 par mois ».
+    function precisionLue(texte) {
+      const t = nettoyer(texte);
+      const motif = /\bsi (douleur|fievre|blocage|con?s?tipation|anxiete|angoisse|insomnie|nausee|vomissement|crise)/.exec(t);
+      const motifs = { fievre: "FIÈVRE", anxiete: "ANXIÉTÉ", nausee: "NAUSÉES", vomissement: "VOMISSEMENTS", contipation: "CONSTIPATION", constipation: "CONSTIPATION", costipation: "CONSTIPATION" };
+      const raison = motif ? `(${motifs[motif[1]] || motif[1].toUpperCase()})` : "";
+      return [raison, quantiteDite(t)].filter(Boolean).join(" ");
+    }
+
     // Posologie lue : { moment: quantité } (« matin »: « 1 », « soir »: « 0,5 », « besoin »: « ») et doutes.
     function lirePosologie(texte) {
-      let t = texte.toLowerCase().replace(/’/g, "'").split(/\s+/).filter(Boolean).join(" ");
-      t = t.normalize("NFD").replace(/[̀-ͯ]/g, "");
-      t = t.replace(/petit dejeuner|\bpdj\b/g, "matin");
+      let t = nettoyer(texte);
       t = t.replace(/(^|[^\d/])([13])\/([24])(?![\d/])/g, (m0, avant, a, b) => avant + ({ "1/2": "½", "1/4": "¼", "3/4": "¾" }[a + "/" + b] || (a + "/" + b)));
       const prises = {};
       const doutes = [];
       const qtes = quantitesLues(t);
-      const schema = RE_SCHEMA.exec(t);
+      const heures = heuresLues(t);
+      let collees = false;
+      if (heures.length) {
+        const valeurs = quantitesDesPrises(t.length, heures, qtes);
+        heures.forEach(([d, f, c], i) => {
+          const colle = quantiteCollee(t, d, f);
+          collees = collees || colle !== null;
+          if (!(c in prises)) prises[c] = formaterQte(colle === null ? valeurs[i] : colle);
+        });
+        const plage = RE_PLAGE.exec(t);
+        if (plage && Object.keys(prises).length <= 2) { // « toutes les 3 h de 7h à 22h »
+          const [pas, de, a] = plage.slice(1, 4).map(Number);
+          const q = Object.values(prises)[0];
+          if (pas && de < a && a <= 23) {
+            for (const c of Object.keys(prises)) delete prises[c];
+            for (let h = de; h <= a; h += pas) prises[`h${h}`] = q;
+          }
+        }
+      }
+      const schema = heures.length ? null : RE_SCHEMA.exec(t);
       if (schema) {
         ["matin", "midi", "soir", "coucher"].forEach((c, i) => {
           const v = schema[i + 1];
@@ -6392,14 +6521,24 @@ const SERIE = (function () {
       for (const [c, regle] of MOMENTS) {
         regle.lastIndex = 0;
         let m;
-        while ((m = regle.exec(t)) !== null) citees.push([m.index, m.index + m[0].length, c]);
+        while ((m = regle.exec(t)) !== null) {
+          const fin = m.index + m[0].length, debut = m.index;
+          // « le matin à 8h » : c'est la même prise que l'heure
+          if (!heures.some(([d, f]) => /^[\s(,:]*(?:a|vers)?\s*$/.test(d >= fin ? t.slice(fin, d) : t.slice(f, debut)))) citees.push([debut, fin, c]);
+        }
       }
       if (citees.length) {
         citees.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
         const valeurs = quantitesDesPrises(t.length, citees, qtes);
         citees.forEach(([, , c], i) => { if (!(c in prises)) prises[c] = formaterQte(valeurs[i]); });
       }
-      if (!Object.keys(prises).length) {
+      const prn = RE_PRN.test(t);
+      const periodique = RE_PERIODIQUE.exec(t);
+      if (periodique) { // « 1 par semaine le matin » : surtout pas tous les jours
+        const moment = POSOLOGIE_CLES.filter((c) => c in prises).join(" ");
+        return { poso: {}, doutes: [`prise par ${periodique[2]}` + (moment ? ` (${moment})` : "") + " : pas au pilulier quotidien"] };
+      }
+      if (!Object.keys(prises).length && !prn) {
         const f = RE_FOIS.exec(t);
         const h = RE_HEURES.exec(t);
         const q = formaterQte(qtes.length ? qtes[0][2] : 1);
@@ -6412,7 +6551,8 @@ const SERIE = (function () {
           else if (n >= 4) poser("matin", "midi", "soir", "coucher");
         } else if (h) {
           const intervalle = parseInt(h[1] || h[2], 10);
-          if (intervalle >= 12) poser("matin", "soir");
+          if (intervalle < 6) doutes.push(`toutes les ${intervalle} h : indiquez les heures (bouton « Heures »)`); // on ne devine pas
+          else if (intervalle >= 12) poser("matin", "soir");
           else if (intervalle >= 7) poser("matin", "midi", "soir");
           else poser("matin", "midi", "soir", "coucher");
         } else if (/par jour|\/ ?jour|\/ ?j\b|quotidien|journalier/.test(t)
@@ -6421,10 +6561,11 @@ const SERIE = (function () {
           doutes.push("1 prise par jour : « matin » supposé");
         }
       }
-      if (Object.keys(prises).length && !schema && !qtes.length) doutes.push("quantité non lue : 1 supposée");
-      if (RE_BESOIN.test(t)) prises.besoin = "";
+      if (Object.keys(prises).length && !schema && !qtes.length && !collees) doutes.push("quantité non lue : 1 supposée");
+      if (RE_BESOIN.test(t) || prn) prises.besoin = "";
       const poso = {};
-      for (const c of POSOLOGIE_CLES) if (c in prises) poso[c] = prises[c];
+      const ordre = POSOLOGIE_CLES.slice(0, 4).concat(Object.keys(prises).filter(estHeure).sort((a, b) => minutes(a) - minutes(b)), ["besoin"]);
+      for (const c of ordre) if (c in prises) poso[c] = prises[c];
       return { poso, doutes };
     }
 
@@ -6440,7 +6581,7 @@ const SERIE = (function () {
     // L'autre nom (entre parenthèses) : la molécule pour une boîte de marque, le nom de la boîte pour une molécule ;
     // à défaut, le nom écrit entre parenthèses sur l'ordonnance.
     function autreNom(ligne, variante, source = "") {
-      const sec = MED.secondaire(ligne, variante).replace(/\s*\([^)]*(?:\bde|d['’])\)/g, "");
+      const sec = MED.secondaire(ligne, variante).replace(/\s*\([^)]*(?:\bde|d['’])\)|\s+(?:base|anhydre)\b/g, "");
       if (sec) return majuscule(sec);
       const m = /\(([A-ZÀ-Ü][A-ZÀ-Ü\- ]{2,30})\)/.exec(source);
       return m && cle(m[1]) !== cle(ligne[0]) ? majuscule(m[1].trim().toLowerCase()) : "";
@@ -6468,9 +6609,13 @@ const SERIE = (function () {
       const blocs = [];
       const ignorees = [];
       for (const brute of lignes) {
-        const texte = espaces(brute).replace(RE_COLLE, "$1 $2");
+        const texte = espaces(brute).replace(RE_COLLE, "$1 $2")
+          .replace(/(?<![\d,.])(\d{1,3}) (000)(?!\d)/g, "$1$2")            // « 50 000 UI »
+          .replace(/(?<![\d,.])(\d) (\d{3})(?=\s+[A-ZÀ-Ü]{3})/g, "$1$2");   // « MACROGOL 3 350 NORGINE »
         if (!texte) continue;
-        if (/^(cette ordonnance|docteur\b|dr\b|edite le|page \d)/.test(cle(texte))) { ignorees.push(texte); blocs.push(null); continue; } // pied
+        if (/^(cette ordonnance|docteur\b|dr\b|edite le|page \d|cabinet\b|merci de|membre d|duplicata|le patient|les donnees|prescriptions? (?:relatives|sans)|nombre de produits|patient\b|monsieur\b|madame\b|e prescription|neurologie|e mail|apicrypt)/.test(cle(texte))) {
+          ignorees.push(texte); blocs.push(null); continue; // en-tête ou pied d'ordonnance
+        }
         const ligne = trouverMedicament(texte, prepare, usage);
         if (ligne) blocs.push({ source: texte, ligne, suite: [] });
         else if (ressembleAUnMedicament(texte)) { ignorees.push(texte); blocs.push(null); } // nom inconnu + dosage : pas avalé par la ligne d'avant
@@ -6482,12 +6627,14 @@ const SERIE = (function () {
         const m = RE_DOSE_ECRITE.exec(b.source);
         const reste = m ? b.source.slice(m.index + m[0].length) : b.source;
         const lu = lirePosologie([reste].concat(b.suite).join(" "));
-        const doutesPoso = Object.keys(lu.poso).length ? lu.doutes : ["posologie non lue : à cocher"];
+        const precision = precisionLue([reste].concat(b.suite).join(" "));
+        const doutesPoso = Object.keys(lu.poso).length || lu.doutes.length ? lu.doutes : ["posologie non lue : à cocher"];
         const source = [b.source].concat(b.suite).join(" ");
-        const prise = /\bde (\d) a (\d) [a-z]+ par jour/.exec(sansAccents(source));
-        return { source, ligne: b.ligne, variante, texte: MED.etiquetteTexte(b.ligne[0], dose),
+        let nom = MED.etiquetteTexte(b.ligne[0], dose);
+        if (aLp(b.source) && !cleNom(nom).split(" ").includes("lp")) nom += " LP"; // à ne jamais perdre
+        return { source, ligne: b.ligne, variante, texte: nom,
           molecule: MED.secondaire(b.ligne, variante), poso: lu.poso, autre: autreNom(b.ligne, variante, b.source),
-          periode: periode(source), coche: true, precision: prise ? `${prise[1]} à ${prise[2]} par jour` : "",
+          periode: periode(source), coche: true, precision,
           doutes: doutes.concat(doutesPoso) };
       });
       // Une prise terminée alors que le reste du traitement continue (ex. « un seul jour ») : décochée d'office.
@@ -6500,7 +6647,7 @@ const SERIE = (function () {
           item.doutes.unshift(`un seul jour (le ${fr(item.periode[0])}) : à décocher si déjà donnée`);
         }
       });
-      const annonce = /contient (\d{1,2}) prescriptions?/.exec(sansAccents(lignes.join(" ")));
+      const annonce = /(?:contient (?=\d{1,2} prescription)|nombre de produits\D{0,12})(\d{1,2})/.exec(sansAccents(lignes.join(" ")));
       return { items, ignorees, annonce: annonce ? parseInt(annonce[1], 10) : 0 };
     }
 
@@ -6519,7 +6666,7 @@ function FeuillePilulier() {
   const COULEURS = MOMENTS.map((m) => m[2]).concat([[190, 64, 98], [86, 140, 50], [150, 100, 60], [90, 105, 125], [0, 120, 160], [170, 60, 60]]);
   const PRESET_MOMENTS = ["MATIN", "MIDI", "SOIR", "COUCHER"];
   const PRESET_3H = ["7 h", "10 h", "13 h", "16 h", "19 h", "22 h"];
-  const MAX_COLONNES = 8;
+  const MAX_COLONNES = 12;
   const SOMBRE = [27, 45, 67];
   const GRIS = [107, 122, 140];
   const GRIS_CLAIR = [192, 198, 208];
@@ -6664,7 +6811,7 @@ function FeuillePilulier() {
       p.texte(MARGE + 14, haut - 21, "NOM SUR LA BOÎTE / MOLÉCULE", 10, SOMBRE, true);
       cols.forEach((col, k) => {
         const x = xCols[k];
-        p.rect(x, haut - HAUT_ENTETE, lc, HAUT_ENTETE, COULEURS[k], 7);
+        p.rect(x, haut - HAUT_ENTETE, lc, HAUT_ENTETE, COULEURS[k % COULEURS.length], 7);
         p.texte(x + lc / 2, haut - 22, col.libelle, ajuster(col.libelle, 14, lc - 8, true), [255, 255, 255], true, "c");
       });
       return [p, haut - HAUT_ENTETE - 6];
@@ -6677,10 +6824,12 @@ function FeuillePilulier() {
       const taille = ajuster(ligne.nom, 12.5, largeurNom - 22, true);
       page.texte(MARGE + 14, y - hauteurLigne / 2 - 1, ligne.nom, taille, SOMBRE, true);
       const detail = ajuster(ligne.detail || "", 9, largeurNom - 22, false);
-      page.texte(MARGE + 14, y - hauteurLigne / 2 - 13, ligne.detail || "", detail, GRIS);
+      let texteDetail = ligne.detail || "";
+      while (largeur(texteDetail, detail, false) > largeurNom - 22 && texteDetail.length > 2) texteDetail = texteDetail.slice(0, -2).replace(/\s+$/, "") + "…"; // jamais sur les colonnes
+      page.texte(MARGE + 14, y - hauteurLigne / 2 - 13, texteDetail, detail, GRIS);
       cols.forEach((col, k) => {
         const x = xCols[k];
-        const coul = COULEURS[k];
+        const coul = COULEURS[k % COULEURS.length];
         const q = (ligne.prises || {})[col.cle];
         if (q) {
           const aff = afficheQuantite(q);
@@ -6825,19 +6974,33 @@ function FeuillePilulier() {
     return morceaux.join(" • ");
   }
 
-  const POSITION = { matin: "0", midi: "1", soir: "2", coucher: "3" };
+  const MOMENT_LIBELLE = { matin: "MATIN", midi: "MIDI", soir: "SOIR", coucher: "COUCHER" };
+  const estHeure = (c) => /^h\d/.test(c);
+  const minutes = (c) => { const [h, m] = c.slice(1).split(":"); return Number(h) * 60 + Number(m || 0); };
+  const libelleDe = (c) => { if (!estHeure(c)) return MOMENT_LIBELLE[c] || c; const [h, m] = c.slice(1).split(":"); return `${h} h` + (m ? ` ${m}` : ""); };
+  // Colonnes d'après les prises lues : matin/midi/soir/coucher d'ordinaire ; dès qu'une prise est à heure fixe, une
+  // colonne par heure, puis les moments réellement utilisés.
+  function colonnesPour(medicaments) {
+    const cles = new Set();
+    for (const m of medicaments) for (const [c, q] of Object.entries(m.poso || {})) if (c !== "besoin" && q) cles.add(c);
+    const heures = [...cles].filter(estHeure).sort((a, b) => minutes(a) - minutes(b));
+    if (!heures.length) return PRESET_MOMENTS.slice();
+    return heures.map(libelleDe).concat(Object.entries(MOMENT_LIBELLE).filter(([c]) => cles.has(c)).map(([, l]) => l)).slice(0, MAX_COLONNES);
+  }
   // Copie modifiable des médicaments lus pour la feuille : les moments des cartes deviennent des positions
   // (matin = colonne 0, midi = 1, soir = 2, coucher = 3), « si besoin » reste « besoin ».
-  function modeleFeuille(medicaments) {
+  function modeleFeuille(medicaments, libelles) {
+    libelles = libelles && libelles.length ? libelles : colonnesPour(medicaments);
+    const position = Object.fromEntries(libelles.map((l, i) => [l, String(i)]));
     return medicaments.map((m) => {
       const poso = {};
-      for (const c of Object.keys(m.poso || {})) poso[POSITION[c] !== undefined ? POSITION[c] : c] = m.poso[c];
+      for (const c of Object.keys(m.poso || {})) { const k = position[libelleDe(c)]; poso[k !== undefined ? k : c] = m.poso[c]; }
       return { nom: m.nom || "", detail: m.detail || "", precision: m.precision || "", pilulier: m.pilulier === undefined ? true : !!m.pilulier,
         texte: null, poso };
     });
   }
 
-  return { feuille, repartir, texteHors, lireColonnes, colonnesDepuisLibelles, modeleFeuille, nomComplet, lignePatient, largeur, afficheQuantite, PRESET_MOMENTS, PRESET_3H };
+  return { feuille, repartir, texteHors, lireColonnes, colonnesDepuisLibelles, modeleFeuille, colonnesPour, nomComplet, lignePatient, largeur, afficheQuantite, PRESET_MOMENTS, PRESET_3H };
 }
   // ===================== Étiquette médicament =====================
   // Trois gestes : taper les premières lettres -> toucher le médicament -> toucher le dosage (les plus courants
@@ -6868,9 +7031,20 @@ function FeuillePilulier() {
 
   // Posologie -> « 1 MATIN - 0,5 SOIR » (dans l'ordre de la journée) ; « SI BESOIN » n'a pas de quantité.
   // `precision` : texte libre ajouté à la suite (« (NAUSÉES) » -> « SI BESOIN (NAUSÉES) »).
+  const medEstHeure = (c) => /^h\d/.test(c);
+  const medMinutes = (c) => { const [h, m] = c.slice(1).split(":"); return Number(h) * 60 + Number(m || 0); };
+  const medLibelleHeure = (c) => { const [h, m] = c.slice(1).split(":"); return `${h} h` + (m ? ` ${m}` : ""); };
+  const medHeures = (poso) => Object.keys(poso).filter(medEstHeure).sort((a, b) => medMinutes(a) - medMinutes(b));
+
   function medTextePosologie(poso, precision) {
-    const texte = MED_POSOLOGIES.filter(([k]) => k in poso)
-      .map(([k, libelle]) => (poso[k] && k !== "besoin" ? poso[k] + " " : "") + libelle).join(" - ");
+    const moments = MED_POSOLOGIES.filter(([k]) => k in poso && k !== "besoin").map(([k, libelle]) => (poso[k] ? poso[k] + " " : "") + libelle);
+    const groupes = new Map(); // heures de même quantité : « 1 à 7H 10H 13H »
+    for (const c of medHeures(poso)) {
+      if (!groupes.has(poso[c])) groupes.set(poso[c], []);
+      groupes.get(poso[c]).push(medLibelleHeure(c).toUpperCase().replace(/ /g, ""));
+    }
+    for (const [q, h] of groupes) moments.push(`${q} à ${h.join(" ")}`);
+    const texte = moments.concat("besoin" in poso ? ["SI BESOIN"] : []).join(" - ");
     return [texte, (precision || "").split(/\s+/).filter(Boolean).join(" ")].filter(Boolean).join(" ");
   }
 
@@ -6883,8 +7057,26 @@ function FeuillePilulier() {
 
   // Une pastille par moment : un appui la coche (quantité « 1 ») ; « − » et « + » de la pastille cochée règlent la
   // quantité (0,5 · 1 · 1,5 · 2…). `valeurs` est modifié en place : { moment: quantité }.
-  function medPuces(conteneur, valeurs, apres, moments = MED_POSOLOGIES, libelleApres = false) {
+  // Remplace les prises par les heures données (« 7, 10 h, 13h30 ») ; les quantités déjà réglées sont gardées.
+  function medFixerHeures(valeurs, texte) {
+    const quantite = Object.values(valeurs).find(Boolean) || "1";
+    const nouvelles = {};
+    for (const [, h, m] of texte.matchAll(/(\d{1,2})\s*(?:h|:)?\s*(\d{2})?/g)) {
+      if (Number(h) > 23) continue;
+      const c = `h${Number(h)}` + (m && m !== "00" ? `:${m}` : "");
+      nouvelles[c] = valeurs[c] || quantite;
+    }
+    for (const c of Object.keys(valeurs)) if (c !== "besoin") delete valeurs[c];
+    Object.assign(valeurs, nouvelles);
+  }
+
+  // `heures` : ajoute le bouton « Heures » et, si des prises sont à heures fixes, les pastilles correspondantes.
+  function medPuces(conteneur, valeurs, apres, moments = MED_POSOLOGIES, libelleApres = false, heures = false) {
     const pastilles = {};
+    conteneur.textContent = "";
+    const lues = heures ? medHeures(valeurs) : [];
+    const tous = moments;
+    if (lues.length) moments = lues.map((c) => [c, medLibelleHeure(c).toUpperCase()]).concat(tous.filter(([c]) => c in valeurs || c === "besoin"));
     const peindre = () => {
       for (const [cle] of moments) {
         const { cadre, moins, centre, plus, nom } = pastilles[cle];
@@ -6920,6 +7112,32 @@ function FeuillePilulier() {
       });
       moins.addEventListener("click", () => changer(cle, medQteMoins));
       plus.addEventListener("click", () => changer(cle, medQtePlus));
+    }
+    if (heures) {
+      const b = medBouton("med-heures", conteneur);
+      b.textContent = "🕒 Heures";
+      let saisie = null; // case dans la page : les fenêtres de saisie ne s'ouvrent pas dans tous les navigateurs
+      b.addEventListener("click", () => {
+        if (saisie) { saisie.remove(); saisie = null; return; }
+        saisie = document.createElement("div");
+        saisie.className = "med-saisie-heures";
+        const champ = document.createElement("input");
+        champ.type = "text";
+        champ.setAttribute("aria-label", "Heures des prises");
+        champ.value = medHeures(valeurs).map(medLibelleHeure).join(", ") || "7, 10, 13, 16, 19, 22";
+        const ok = document.createElement("button");
+        ok.type = "button";
+        ok.textContent = "OK";
+        const valider = () => {
+          medFixerHeures(valeurs, champ.value);
+          medPuces(conteneur, valeurs, apres, tous, libelleApres, heures);
+          if (apres) apres();
+        };
+        ok.addEventListener("click", valider);
+        champ.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); valider(); } });
+        saisie.append(champ, ok);
+        conteneur.appendChild(saisie);
+      });
     }
     peindre();
   }
@@ -7165,7 +7383,7 @@ function FeuillePilulier() {
     champ.value = MED.etiquetteTexte(medMedicament[0], variante[0]);
     champ.addEventListener("input", medApercu);
     champ.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); medImprimer(); } });
-    medPuces($("medPuces"), medCochees, medApercu);
+    medPuces($("medPuces"), medCochees, medApercu, MED_POSOLOGIES, false, true);
     $("medPrecision").addEventListener("input", medApercu);
     $("medPrecision").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); medImprimer(); } });
     $("medAutre").value = MED_ORDO.autreNom(medMedicament, variante);
@@ -7333,7 +7551,7 @@ function FeuillePilulier() {
     carte.append(libAutre, c.autre);
     const puces = document.createElement("div");
     puces.className = "med-puces";
-    medPuces(puces, c.cochees, () => medOrdoApercu(c));
+    medPuces(puces, c.cochees, () => medOrdoApercu(c), MED_POSOLOGIES, false, true);
     c.precision = document.createElement("input");
     c.precision.type = "text";
     c.precision.className = "med-precision";
@@ -7744,7 +7962,13 @@ function FeuillePilulier() {
     }
     // copie des cartes cochées ; les réglages faits ici ne changent QUE la feuille. Tant qu'on n'a rien retouché ici,
     // la feuille suit les cartes (dosage, posologie, médicament ajouté).
-    const reprendre = () => { champs.touchee = false; champs.meds = FEUILLE.modeleFeuille(medFeuilleMedicaments()); reconstruire(); };
+    const reprendre = () => {
+      champs.touchee = false;
+      const lus = medFeuilleMedicaments(), libelles = FEUILLE.colonnesPour(lus); // une colonne par heure si prises à heures fixes
+      champs.colonnes.value = libelles.join(", ");
+      champs.meds = FEUILLE.modeleFeuille(lus, libelles);
+      reconstruire();
+    };
     champs.reprendre = reprendre;
     const retouche = (e) => { if (e.type === "input" || e.target.closest("button, input[type=checkbox]")) champs.touchee = true; };
     tableau.addEventListener("input", retouche, true);
@@ -7754,7 +7978,7 @@ function FeuillePilulier() {
     for (const type of ["input", "change", "click"]) cartes.addEventListener(type, suivre);
     medOrdoSurAjout = (c) => {
       if (!champs.touchee) { reprendre(); return; }
-      champs.meds.push(FEUILLE.modeleFeuille([medFeuilleMedicament(c)])[0]);
+      champs.meds.push(FEUILLE.modeleFeuille([medFeuilleMedicament(c)], FEUILLE.lireColonnes(champs.colonnes.value))[0]);
       reconstruire();
     };
     let delai = null;
