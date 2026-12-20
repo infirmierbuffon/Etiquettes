@@ -564,8 +564,15 @@
   .med-saisie-heures { flex: 1 0 100%; grid-column: 1 / -1; display: flex; gap: 8px; }
   .med-saisie-heures input { flex: 1; min-width: 0; margin: 0; font-size: 16px; }
   .med-saisie-heures button { flex: 0 0 auto; width: auto; min-width: 0; margin: 0; padding: 9px 16px; }
-  .med-feuille-pil.med-demi { margin: 8px 0 0; font-weight: 700; color: var(--accent-medic); cursor: pointer; }
-  .med-feuille-pil.med-demi-tous { margin: 12px 0 6px; line-height: 1.3; }
+  .med-selection { display: flex; gap: 8px; margin: 0 0 8px; }
+  .med-selection button { flex: 1 1 0; margin: 0; padding: 11px 6px; font-size: 15px; }
+  button.med-demi-ouvrir { width: 100%; margin: 8px 0 0; padding: 10px 12px; font-size: 15px; color: var(--accent-medic); }
+  .med-demi-zone { border: 2px solid var(--accent-medic); border-radius: 12px; padding: 0 10px 10px; margin: 8px 0; }
+  .med-demi-apercu { display: block; width: 100%; margin: 4px 0 8px; }
+  .med-demi-nombre { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-weight: 600; }
+  .med-demi-nombre input { width: 72px; flex: 0 0 auto; margin: 0; }
+  .med-demi-nombre span { font-weight: 400; font-size: 13px; }
+  button.med-demi-imprimer { width: 100%; margin: 0; }
   textarea.med-demi-texte { display: block; width: 100%; box-sizing: border-box; font-family: inherit; font-size: 17px; font-weight: 700; resize: vertical; }
   button.med-reprendre { margin: 0 0 8px; padding: 8px 12px; font-size: 14px; }
   .pil-sections { display: flex; gap: 8px; margin: 0 0 12px; }
@@ -6079,7 +6086,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "25dba096b2";
+  const VERSION_PAGE = "83e2a641e2";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
@@ -7586,8 +7593,6 @@ function FeuillePilulier() {
   let medOrdoSurAjout = null;   // la feuille de piluliers s'y abonne aussi : médicament ajouté à la main
   const MED_ORDO_POSO_KEY = "fichero_medic_ordo_poso_v1";
   // Étiquettes de l'ordonnance : avec ou sans la posologie (mémorisé). La feuille de piluliers garde toujours les moments de prise.
-  const MED_ORDO_DEMI_KEY = "fichero_medic_ordo_demi_v1"; // les « si besoin » en demi-étiquettes (mémorisé)
-  function medOrdoDemiBesoin() { try { return localStorage.getItem(MED_ORDO_DEMI_KEY) === "1"; } catch (e) { return false; } }
   function medOrdoAvecPoso() { try { return localStorage.getItem(MED_ORDO_POSO_KEY) !== "0"; } catch (e) { return true; } }
   let medOrdoCartes = [];
 
@@ -7598,14 +7603,25 @@ function FeuillePilulier() {
     if (ouvert) { $("medOrdoListe").innerHTML = ""; $("medOrdoTexte").focus(); } else { medReinit(); }
   }
 
-  // L'étiquette entière, ou (case « demi-étiquette ») la moitié, à assembler.
+  // L'étiquette entière (celles de la liste, imprimées par le bouton du bas).
   function medOrdoCanvas(c) {
-    const poso = medOrdoAvecPoso() ? medTextePosologie(c.cochees, c.precision.value) : "";
-    if (c.demi.checked) {
-      const lignes = c.court.value.split("\n").map((x) => x.trim()).filter(Boolean);
-      return composeDemiMedicamentCanvas(lignes[0] || MED_ORDO.nomCourt(c.champ.value), lignes.slice(1).join("\n"));
-    }
-    return composeMedicamentCanvas(c.champ.value.trim(), poso, c.autre.value.split(/\s+/).filter(Boolean).join(" "));
+    return composeMedicamentCanvas(c.champ.value.trim(), medOrdoAvecPoso() ? medTextePosologie(c.cochees, c.precision.value) : "",
+      c.autre.value.split(/\s+/).filter(Boolean).join(" "));
+  }
+
+  // Une étiquette avec DEUX FOIS la même demi-étiquette, à couper au milieu.
+  function medOrdoDemiCanvas(c) {
+    const lignes = c.court.value.split("\n").map((x) => x.trim()).filter(Boolean);
+    const demi = composeDemiMedicamentCanvas(lignes[0] || MED_ORDO.nomCourt(c.champ.value), lignes.slice(1).join("\n"));
+    const entiere = assemblerDemiEtiquettes(demi, demi);
+    entiere.petit = demi.petit;
+    return entiere;
+  }
+
+  async function medOrdoImprimerDemi(c) {
+    if (!c.champ.value.trim() && !c.court.value.trim()) return;
+    const n = clampInt(c.demiCopies.value, 1, 30, 1);
+    await printSequence(c.demiStatut, [{ canvas: medOrdoDemiCanvas(c), copies: n }], `✓ ${n} étiquette(s) imprimée(s) : ${2 * n} demi-étiquettes.`);
   }
 
   // Le texte proposé pour la demi-étiquette : nom court, puis quand le prendre.
@@ -7619,26 +7635,20 @@ function FeuillePilulier() {
     const auto = medDemiPropose(c);
     if (c.court.value === c.courtAuto) c.court.value = auto; // suit la carte tant qu'on n'a rien retouché
     c.courtAuto = auto;
-    if (!c.demiChoisi) { // suit la case du haut tant qu'on n'a pas choisi à la main sur cette carte
-      const voulu = medOrdoDemiBesoin() && "besoin" in c.cochees;
-      if (c.demi.checked !== voulu) { c.demi.checked = voulu; medOrdoMajBouton(); }
+    if (c.demiOuvert) {
+      const image = medOrdoDemiCanvas(c);
+      c.petit.hidden = !image.petit;
+      paintPreview(c.demiApercu, image);
     }
     if (!c.champ.value.trim()) { c.canvas.getContext("2d").clearRect(0, 0, c.canvas.width, c.canvas.height); return; }
-    c.zoneCourt.hidden = !c.demi.checked;
-    const image = medOrdoCanvas(c);
-    c.petit.hidden = !(c.demi.checked && image.petit);
-    paintPreview(c.canvas, c.demi.checked ? assemblerDemiEtiquettes(image) : image);
+    paintPreview(c.canvas, medOrdoCanvas(c));
   }
 
   function medOrdoMajBouton() {
     const bouton = $("medOrdoImprimer");
     if (!bouton) return;
-    const choisies = medOrdoCartes.filter((c) => c.coche.checked && c.champ.value.trim());
-    const demis = choisies.filter((c) => c.demi.checked).reduce((s, c) => s + clampInt(c.copies.value, 1, 30, 1), 0);
-    const coupees = Math.ceil(demis / 2);
-    const n = choisies.filter((c) => !c.demi.checked).length + coupees;
-    const dont = coupees ? ` (dont ${coupees} à couper en deux)` : "";
-    bouton.textContent = n ? `🖨️ Imprimer ${n} étiquette${n > 1 ? "s" : ""}${dont}` : "Rien à imprimer";
+    const n = medOrdoCartes.filter((c) => c.coche.checked && c.champ.value.trim()).length;
+    bouton.textContent = n ? `🖨️ Imprimer ${n} étiquette${n > 1 ? "s" : ""}` : "Rien à imprimer";
     bouton.disabled = !n;
   }
 
@@ -7667,15 +7677,19 @@ function FeuillePilulier() {
     c.copies.setAttribute("aria-label", "Nombre d'étiquettes");
     l1.append(c.coche, c.champ, c.copies);
     carte.appendChild(l1);
-    c.copies.addEventListener("input", medOrdoMajBouton);
-    const libDemi = document.createElement("label");
-    libDemi.className = "med-feuille-pil med-demi";
-    c.demi = document.createElement("input");
-    c.demi.type = "checkbox";
-    c.demi.addEventListener("change", () => { c.demiChoisi = true; medOrdoApercu(c); medOrdoMajBouton(); });
-    libDemi.append(c.demi, "✂ Demi-étiquette (pilulier)");
-    carte.appendChild(libDemi);
-    c.zoneCourt = document.createElement("div"); // visible seulement pour une demi-étiquette
+    // demi-étiquettes pour le pilulier : à part de la liste, imprimées d'ici (les deux moitiés sont identiques)
+    const ouvrir = medBouton("secondary med-demi-ouvrir", carte);
+    ouvrir.textContent = "✂ Demi-étiquettes pour le pilulier";
+    ouvrir.setAttribute("aria-expanded", "false");
+    ouvrir.addEventListener("click", () => {
+      c.demiOuvert = !c.demiOuvert;
+      c.zoneCourt.hidden = !c.demiOuvert;
+      ouvrir.setAttribute("aria-expanded", c.demiOuvert ? "true" : "false");
+      medOrdoApercu(c);
+    });
+    c.zoneCourt = document.createElement("div");
+    c.zoneCourt.className = "med-demi-zone";
+    c.zoneCourt.hidden = true;
     const libCourt = document.createElement("label");
     libCourt.className = "med-etiq";
     libCourt.textContent = "Texte de la demi-étiquette (1re ligne en gros)";
@@ -7694,6 +7708,28 @@ function FeuillePilulier() {
     reprendre.textContent = "↺ Reprendre le texte proposé";
     reprendre.addEventListener("click", () => { c.court.value = c.courtAuto = medDemiPropose(c); medOrdoApercu(c); });
     c.zoneCourt.prepend(libCourt, c.court, c.petit);
+    c.demiApercu = document.createElement("canvas");
+    c.demiApercu.width = MAX_ROWS;
+    c.demiApercu.height = PRINTHEAD_PX;
+    c.demiApercu.className = "preview-canvas med-demi-apercu";
+    const libNombre = document.createElement("label");
+    libNombre.className = "med-demi-nombre";
+    c.demiCopies = document.createElement("input");
+    c.demiCopies.type = "number";
+    c.demiCopies.value = "1";
+    c.demiCopies.min = "1";
+    c.demiCopies.max = "30";
+    const total = document.createElement("span");
+    total.textContent = "= 2 demi-étiquettes identiques";
+    c.demiCopies.addEventListener("input", () => { total.textContent = `= ${2 * clampInt(c.demiCopies.value, 1, 30, 1)} demi-étiquettes identiques`; });
+    libNombre.append("Étiquettes", c.demiCopies, total);
+    c.zoneCourt.append(c.demiApercu, libNombre);
+    const imprimerDemi = medBouton("btn-medic med-demi-imprimer", c.zoneCourt);
+    imprimerDemi.textContent = "🖨️ Imprimer les demi-étiquettes";
+    imprimerDemi.addEventListener("click", () => medOrdoImprimerDemi(c));
+    c.demiStatut = document.createElement("div");
+    c.demiStatut.className = "status";
+    c.zoneCourt.appendChild(c.demiStatut);
     carte.appendChild(c.zoneCourt);
     // les autres dosages du médicament, les plus courants d'abord
     const deja = medUsage()[item.ligne[0]] || {};
@@ -7872,6 +7908,18 @@ function FeuillePilulier() {
     rendu.forEach(([bouton, v]) => { bouton.classList.toggle("on", v === medOrdoAvecPoso()); bouton.setAttribute("aria-pressed", v === medOrdoAvecPoso() ? "true" : "false"); });
     bloc("med-etiq", "Sur les étiquettes (nom et dosage toujours imprimés) :");
     liste.appendChild(choix);
+    const selection = bloc("med-selection");
+    for (const [texte, valeur] of [["☐ Tout décocher", false], ["☑ Tout cocher", true]]) {
+      const b = medBouton("secondary", selection);
+      b.textContent = texte;
+      // une prise terminée (décochée à la lecture) reste décochée
+      b.addEventListener("click", () => {
+        for (const c of medOrdoCartes) {
+          c.coche.checked = valeur && c.item.coche !== false;
+          c.coche.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+    }
     const cartes = bloc("med-cartes");
     for (const item of lecture.items) medOrdoCartes.push(medOrdoCarte(cartes, item));
     const ajouter = (item) => {
@@ -7884,19 +7932,6 @@ function FeuillePilulier() {
       c.champ.closest(".med-carte").scrollIntoView({ block: "start", behavior: "smooth" });
     };
     medAjoutSection(liste, ajouter, usage, deja);
-    const libDemi = document.createElement("label");
-    libDemi.className = "med-feuille-pil med-demi med-demi-tous";
-    const demi = document.createElement("input");
-    demi.type = "checkbox";
-    demi.id = "medOrdoDemi";
-    demi.checked = medOrdoDemiBesoin();
-    demi.addEventListener("change", () => {
-      try { localStorage.setItem(MED_ORDO_DEMI_KEY, demi.checked ? "1" : "0"); } catch (e) { /* ignore */ }
-      for (const c of medOrdoCartes) { c.demiChoisi = false; medOrdoApercu(c); }
-      medOrdoMajBouton();
-    });
-    libDemi.append(demi, "✂ Les « si besoin » en demi-étiquettes, à coller sur le pilulier (2 par étiquette)");
-    liste.appendChild(libDemi);
     const b = medBouton("btn-medic med-imprimer", liste);
     b.id = "medOrdoImprimer";
     b.addEventListener("click", medOrdoImprimer);
@@ -8213,15 +8248,9 @@ function FeuillePilulier() {
   async function medOrdoImprimer() {
     const choisies = medOrdoCartes.filter((c) => c.coche.checked && c.champ.value.trim());
     if (!choisies.length) return;
-    const jobs = [], demis = [];
-    for (const c of choisies) {
-      const copies = clampInt(c.copies.value, 1, 30, 1);
-      if (c.demi.checked) { const moitie = medOrdoCanvas(c); for (let k = 0; k < copies; k++) demis.push(moitie); }
-      else jobs.push({ canvas: medOrdoCanvas(c), copies });
-    }
-    for (let i = 0; i < demis.length; i += 2) jobs.push({ canvas: assemblerDemiEtiquettes(demis[i], demis[i + 1]), copies: 1 }); // deux par étiquette
+    const jobs = choisies.map((c) => ({ canvas: medOrdoCanvas(c), copies: clampInt(c.copies.value, 1, 30, 1) }));
     const total = jobs.reduce((s, j) => s + j.copies, 0);
-    await printSequence(medEls.statut, jobs, `✓ ${choisies.length} médicament(s), ${total} étiquette(s) imprimée(s).`);
+    await printSequence(medEls.statut, jobs, `✓ ${jobs.length} médicament(s), ${total} étiquette(s) imprimée(s).`);
     if (medEls.statut.classList.contains("err")) return; // échec : tout reste prêt, un appui pour réessayer
     const usage = medUsage();
     for (const c of choisies) {
