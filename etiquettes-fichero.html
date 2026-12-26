@@ -601,6 +601,8 @@
   button.lp-bouton { flex: 0 0 auto; width: auto; min-width: 0; margin: 0; padding: 10px 16px; font-size: 14px; border-radius: 999px; background: #111827; }
   button.lp-bouton:active { background: #374151; }
   .lp-aide { font-size: 12px; color: var(--text-muted); padding: 0 6px; line-height: 1.4; }
+  select.liste-quarts { width: 100%; margin: 8px 0 0; font-size: 16px; }
+  body:has(#prepHeureDef:checked) #quarts-prepDateRdv, body:has(#impHeureDef:checked) #quarts-impImpRdv, body:has(#serHeureDef:checked) #quarts-serHeure { display: none; }
 </style>
 </head>
 <body>
@@ -4103,30 +4105,68 @@ function patientLabel(p) {
     pickerEl.addEventListener("pointerdown", sync);
     sync();
   }
-  // Date + heure du RDV : sélecteur du téléphone (calendrier et molettes d'heure).
+  // QUARTS:debut
+  // Heure du RDV : liste au quart d'heure (la roulette de l'iPhone proposait toutes les minutes).
+  function listeQuarts(apres, champ) {
+    const liste = document.createElement("select");
+    liste.className = "liste-quarts";
+    liste.id = `quarts-${champ.id}`;
+    liste.setAttribute("aria-label", "Heure du rendez-vous, au quart d'heure");
+    liste.add(new Option("🕒 Choisir l'heure…", ""));
+    for (let t = 5 * 60; t < 22 * 60; t += 15) {
+      const h = `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+      liste.add(new Option(h, h));
+    }
+    apres.insertAdjacentElement("afterend", liste);
+    const suivre = () => { // l'heure tapée au clavier (ou effacée) se retrouve dans la liste
+      const m = /(\d{1,2}):(\d{2})\s*$/.exec(champ.value);
+      const h = m ? `${m[1].padStart(2, "0")}:${m[2]}` : "";
+      liste.value = [...liste.options].some((o) => o.value === h) ? h : "";
+    };
+    champ.addEventListener("input", suivre);
+    champ.addEventListener("change", suivre);
+    champ.addEventListener("focus", suivre);
+    // champ rempli ou vidé par un bouton (Effacer, import…) : la liste se réaligne après coup
+    document.addEventListener("click", (e) => { if (e.target !== liste) setTimeout(suivre, 0); });
+    suivre();
+    return liste;
+  }
+  // QUARTS:fin
+  // Date + heure du RDV : calendrier du téléphone pour le jour, liste au quart d'heure pour l'heure.
   function attachDateTimePicker(textEl, pickerEl) {
+    pickerEl.type = "date";
+    pickerEl.setAttribute("aria-label", "Choisir le jour dans le calendrier");
+    const p2 = (n) => String(n).padStart(2, "0");
+    const rang = textEl.closest(".row2") || textEl.parentElement;
+    const liste = listeQuarts(rang, textEl);
+    const jourSaisi = () => (/^\s*(\d{2}\/\d{2}\/\d{4})/.exec(textEl.value) || [])[1] || "";
+    const ecrire = (texte) => {
+      textEl.value = texte;
+      textEl.dispatchEvent(new Event("input", { bubbles: true }));
+    };
     const sync = () => {
-      const digits = textEl.value.replace(/\D/g, "");
-      if (digits.length >= 8) {
-        const hh = digits.length >= 12 ? `${digits.slice(8, 10)}:${digits.slice(10, 12)}` : "08:00";
-        pickerEl.value = `${digits.slice(4, 8)}-${digits.slice(2, 4)}-${digits.slice(0, 2)}T${hh}`;
-      } else {
-        const maintenant = new Date(); // sans date saisie : le calendrier s'ouvre sur aujourd'hui à 08:00
-        const p2 = (n) => String(n).padStart(2, "0");
-        pickerEl.value = `${maintenant.getFullYear()}-${p2(maintenant.getMonth() + 1)}-${p2(maintenant.getDate())}T08:00`;
+      const jour = jourSaisi();
+      if (jour) pickerEl.value = jour.split("/").reverse().join("-");
+      else { // sans date saisie : le calendrier s'ouvre sur aujourd'hui
+        const d = new Date();
+        pickerEl.value = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
       }
     };
     pickerEl.addEventListener("change", () => {
-      const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(pickerEl.value);
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(pickerEl.value);
       if (!m) return;
-      const quart = String(Math.floor(parseInt(m[5], 10) / 15) * 15).padStart(2, "0");
-      if (quart !== m[5]) pickerEl.value = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${quart}`;
-      textEl.value = `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${quart}`;
-      textEl.dispatchEvent(new Event("input", { bubbles: true }));
+      const heure = (/(\d{1,2}:\d{2})\s*$/.exec(textEl.value) || [])[1]; // uniquement l'heure visible
+      ecrire(`${m[3]}/${m[2]}/${m[1]}${heure ? ` ${heure}` : ""}`);
+    });
+    liste.addEventListener("change", () => {
+      const h = liste.value;
+      if (!h) return;
+      let jour = jourSaisi();
+      if (!jour) { sync(); jour = pickerEl.value.split("-").reverse().join("/"); }
+      ecrire(`${jour} ${h}`);
     });
     textEl.addEventListener("input", sync);
     pickerEl.addEventListener("pointerdown", sync);
-    pickerEl.step = 900; // quart d'heure (navigateurs qui respectent « step »)
     sync();
   }
   attachDateTimePicker(els.prepDateRdv, els.prepRdvPicker);
@@ -5898,6 +5938,12 @@ const SERIE = (function () {
   attachAutoFormat(els.serFin, formatDDMMYYYY);
   attachAutoFormat(els.serAjout, formatDDMMYYYY);
   attachAutoFormat(els.serHeure, formatHHMM);
+  const serListe = listeQuarts(els.serHeure, els.serHeure);
+  serListe.addEventListener("change", () => {
+    if (!serListe.value) return;
+    els.serHeure.value = serListe.value;
+    els.serHeure.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   attachCalendar(els.serDebut, els.serDebutPicker);
   attachCalendar(els.serFin, els.serFinPicker);
   attachCalendar(els.serAjout, els.serAjoutPicker);
@@ -6086,7 +6132,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "83e2a641e2";
+  const VERSION_PAGE = "aef3cd9ef6";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
