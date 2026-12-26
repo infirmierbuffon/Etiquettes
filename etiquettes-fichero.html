@@ -653,7 +653,7 @@
     <button id="btnImporterPatients" class="lp-bouton" type="button">Mettre à jour</button>
     <input type="file" id="importPatientsFile" accept="application/json,.json" style="display:none">
   </div>
-  <div class="lp-aide">Choisir le fichier <b>AAA Liste des patients</b> : Fichiers › iCloud Drive › Antoine › 09 - Cabinet infirmier libéral › PATIENTS</div>
+  <div class="lp-aide">Choisir le fichier <b>AAA BUFFON</b> : Fichiers › iCloud Drive › Antoine › 09 - Cabinet infirmier libéral › PATIENTS</div>
 </div>
 
 <!-- ============================= Étiquette patient ============================= -->
@@ -1621,8 +1621,8 @@
   // Deux cabinets, chacun sa liste de patients (jamais mélangées). Celui d'Antoine garde les clés
   // d'origine : la liste déjà chargée sur le téléphone reste en place.
   const CABINETS = {
-    antoine: { nom: "Cabinet BUFFON", suffixe: "", couleur: "#1e3a8a", fichier: "AAA Liste des patients - Antoine GRAVIER" },
-    sebastien: { nom: "Cabinet PRÉCY", suffixe: "_seb", couleur: "#9d174d", fichier: "AAA Liste des patients - Sébastien" },
+    antoine: { nom: "Cabinet BUFFON", suffixe: "", couleur: "#1e3a8a", fichier: "AAA BUFFON" },
+    sebastien: { nom: "Cabinet PRÉCY", suffixe: "_seb", couleur: "#9d174d", fichier: "AAA PRÉCY" },
   };
   const CABINET_KEY = "fichero_cabinet_v1";
   let cabinet = "antoine";
@@ -1635,8 +1635,8 @@
   // Le nom du fichier dit à quel cabinet appartient la liste : elle ne peut pas partir dans l'autre.
   function cabinetDuFichier(nom) {
     const n = String(nom || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    if (n.includes("sebastien")) return "sebastien";
-    if (n.includes("antoine") || n.includes("gravier") || n === "patients.json") return "antoine";
+    if (n.includes("precy") || n.includes("sebastien")) return "sebastien";
+    if (n.includes("buffon") || n.includes("antoine") || n.includes("gravier") || n === "patients.json") return "antoine";
     return null;
   }
 // CABINETS:fin
@@ -6132,7 +6132,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "aef3cd9ef6";
+  const VERSION_PAGE = "91d624d339";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
