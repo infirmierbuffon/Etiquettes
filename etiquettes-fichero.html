@@ -4112,8 +4112,8 @@ function patientLabel(p) {
     liste.className = "liste-quarts";
     liste.id = `quarts-${champ.id}`;
     liste.setAttribute("aria-label", "Heure du rendez-vous, au quart d'heure");
-    liste.add(new Option("🕒 Choisir l'heure…", ""));
-    for (let t = 5 * 60; t < 22 * 60; t += 15) {
+    liste.add(new Option("🕒 Autre heure (tapée ci-dessus)", ""));
+    for (let t = 6 * 60 + 45; t < 22 * 60; t += 15) {
       const h = `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
       liste.add(new Option(h, h));
     }
@@ -4121,7 +4121,7 @@ function patientLabel(p) {
     const suivre = () => { // l'heure tapée au clavier (ou effacée) se retrouve dans la liste
       const m = /(\d{1,2}):(\d{2})\s*$/.exec(champ.value);
       const h = m ? `${m[1].padStart(2, "0")}:${m[2]}` : "";
-      liste.value = [...liste.options].some((o) => o.value === h) ? h : "";
+      liste.value = !h ? "08:00" : ([...liste.options].some((o) => o.value === h) ? h : "");
     };
     champ.addEventListener("input", suivre);
     champ.addEventListener("change", suivre);
@@ -4139,6 +4139,7 @@ function patientLabel(p) {
     const p2 = (n) => String(n).padStart(2, "0");
     const rang = textEl.closest(".row2") || textEl.parentElement;
     const liste = listeQuarts(rang, textEl);
+    const def = document.getElementById(textEl.id === "prepDateRdv" ? "prepHeureDef" : "impHeureDef");
     const jourSaisi = () => (/^\s*(\d{2}\/\d{2}\/\d{4})/.exec(textEl.value) || [])[1] || "";
     const ecrire = (texte) => {
       textEl.value = texte;
@@ -4155,8 +4156,9 @@ function patientLabel(p) {
     pickerEl.addEventListener("change", () => {
       const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(pickerEl.value);
       if (!m) return;
-      const heure = (/(\d{1,2}:\d{2})\s*$/.exec(textEl.value) || [])[1]; // uniquement l'heure visible
-      ecrire(`${m[3]}/${m[2]}/${m[1]}${heure ? ` ${heure}` : ""}`);
+      // heure déjà écrite, sinon celle de la liste (08:00 d'emblée)
+      const heure = (/(\d{1,2}:\d{2})\s*$/.exec(textEl.value) || [])[1] || liste.value || "08:00";
+      ecrire(`${m[3]}/${m[2]}/${m[1]}${def && def.checked ? "" : ` ${heure}`}`);
     });
     liste.addEventListener("change", () => {
       const h = liste.value;
@@ -4165,6 +4167,13 @@ function patientLabel(p) {
       if (!jour) { sync(); jour = pickerEl.value.split("-").reverse().join("/"); }
       ecrire(`${jour} ${h}`);
     });
+    // date tapée au clavier sans heure, ou « Heure à définir » décochée : on complète avec la liste
+    const completer = () => {
+      const j = /^\s*(\d{2}\/\d{2}\/\d{4})\s*$/.exec(textEl.value);
+      if (j && !(def && def.checked)) ecrire(`${j[1]} ${liste.value || "08:00"}`);
+    };
+    textEl.addEventListener("change", completer);
+    if (def) def.addEventListener("change", () => setTimeout(completer, 0));
     textEl.addEventListener("input", sync);
     pickerEl.addEventListener("pointerdown", sync);
     sync();
@@ -6052,7 +6061,7 @@ const SERIE = (function () {
     const d = S.lireDate(f.dateRdv);
     const h = /(\d{1,2}[:hH]\d{2})\s*$/.exec(f.dateRdv);
     els.serHeureDef.checked = f.heureADefinir;
-    els.serHeure.value = h && !f.heureADefinir ? S.lireHeure(h[1]) || "" : "";
+    els.serHeure.value = (h && !f.heureADefinir && S.lireHeure(h[1])) || "08:00";
     if (d && !S.lireDate(els.serDebut.value)) {
       els.serDebut.value = S.formater(d);
       els.serDebut.dispatchEvent(new Event("input", { bubbles: true }));
@@ -6132,7 +6141,7 @@ const SERIE = (function () {
 // MAJ:debut
   // Mise à jour automatique : à l'ouverture, la page compare sa version à celle en ligne (sans cache) ;
   // si une version plus récente existe, elle se recharge toute seule. Plus besoin d'ajouter « ?v=… ».
-  const VERSION_PAGE = "91d624d339";
+  const VERSION_PAGE = "4abcb0b05e";
   (function majAuto() {
     const url = location.href.split("#")[0].split("?")[0];
     async function versionEnLigne() {
